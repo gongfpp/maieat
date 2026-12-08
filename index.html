@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e2f7eb" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="description" content="{{HOME_DESCRIPTION}}" />
+    <script defer src="https://www.pvuv.ai/f.js" data-site="QUBi3FTS" data-api="https://in.pvuv.ai" data-spa="true"></script>
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <title>{{HOME_HEADING}} | maieat</title>
+  </head>
+  <body>
+    <div id="root">
+      <main class="page-heading home-fallback">
+        <div>
+          <span class="region-label">maimai今天吃什么</span>
+          <h1>{{HOME_HEADING}}</h1>
+          <p class="home-summary">{{HOME_SUMMARY}}</p>
+          <nav class="home-links" aria-label="曲库与指南">{{HOME_LINKS}}</nav>
+        </div>
+        {{HOME_RESOURCES}}
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

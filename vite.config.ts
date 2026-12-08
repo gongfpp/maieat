@@ -1,0 +1,155 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { defineConfig, loadEnv } from "vite";
+import { homeCopy } from "./src/home-copy";
+import { localeMeta, localeOrder } from "./src/locales";
+import type { Locale } from "./src/locales";
+import { guidePages } from "./scripts/guides.mjs";
+import { escapeHtml, socialTags } from "./scripts/page-meta.mjs";
+import { songDetailPages } from "./scripts/song-details.mjs";
+import { songLookupPages } from "./scripts/song-lookup.mjs";
+
+const homeTitle = (locale: Locale) => `${homeCopy(locale).heading} | maieat`;
+const homeSlogans = { zh: "maimai今天吃什么", en: "What to play in maimai today", ja: "今日のmaimai、何を遊ぶ？" };
+
+function homeSchema(home: string, code: Locale) {
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: homeTitle(code),
+    url: new URL(localeMeta[code].homePath, home).href,
+    inLanguage: localeMeta[code].htmlLang,
+    description: homeCopy(code).summary,
+    applicationCategory: "GameApplication",
+    operatingSystem: "Web",
+  }).replace(/</g, "\\u003c");
+}
+
+function homeResources(code: Locale) {
+  const { heading, items } = homeCopy(code).resources;
+  return '<section class="home-resources" aria-labelledby="home-resources-title">' +
+    '<h2 id="home-resources-title">' + escapeHtml(heading) + "</h2>" +
+    '<div class="home-resource-grid">' + items.map(({ title, text, href, label }) =>
+      '<section><h3>' + escapeHtml(title) + "</h3><p>" + escapeHtml(text) +
+      '</p><a href="' + escapeHtml(href) + '">' + escapeHtml(label) + "</a></section>",
+    ).join("") + "</div></section>";
+}
+
+function replaceMeta(html: string, field: string, value: string) {
+  const pattern = new RegExp(`(<meta (?:property|name)="${field}" content=")[^"]*(")`);
+  return html.replace(pattern, `$1${escapeHtml(value)}$2`);
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const url = new URL(env.VITE_PUBLIC_SITE_URL || "https://maieat.gongfpp.com");
+  if (url.protocol !== "https:") throw new Error("VITE_PUBLIC_SITE_URL must use HTTPS");
+  const home = `${url.origin}/`;
+  const pages = new Map([
+    ...songLookupPages(home),
+    ...songDetailPages(home),
+    ...guidePages(home),
+  ]);
+  const zh = homeCopy("zh");
+  const zhDescription = zh.description ?? zh.summary;
+  const homeLinks = [zh.lookup, ...zh.guides]
+    .map(({ href, label }) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join(" ");
+
+  function localize(index: string, code: Locale) {
+    if (code === "zh") return index;
+    const copy = homeCopy(code);
+    let html = index
+      .replace('<html lang="zh-CN">', `<html lang="${localeMeta[code].htmlLang}">`)
+      .replace(`<title>${escapeHtml(homeTitle("zh"))}</title>`, `<title>${escapeHtml(homeTitle(code))}</title>`)
+      .replace(`<meta name="description" content="${escapeHtml(zhDescription)}" />`,
+        `<meta name="description" content="${escapeHtml(copy.description ?? copy.summary)}" />`)
+      .replace(`<link rel="canonical" href="${home}">`,
+        `<link rel="canonical" href="${new URL(localeMeta[code].homePath, home).href}">`)
+      .replace(`<h1>${escapeHtml(zh.heading)}</h1>`, `<h1>${escapeHtml(copy.heading)}</h1>`)
+      .replace(`<span class="region-label">${homeSlogans.zh}</span>`,
+        `<span class="region-label">${homeSlogans[code]}</span>`)
+      .replace(homeSchema(home, "zh"), () => homeSchema(home, code))
+      .replace(`<p class="home-summary">${escapeHtml(zh.summary)}</p>`,
+        `<p class="home-summary">${escapeHtml(copy.summary)}</p>`)
+      .replace(/<nav class="home-links"[^>]*>.*?<\/nav>/s,
+        `<nav class="home-links" aria-label="${escapeHtml(code === "en" ? "Catalog and guides" : "曲庫とガイド")}">` +
+        [copy.lookup, ...copy.guides].map(({ href, label }) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join(" ") +
+        "</nav>")
+      .replace(homeResources("zh"), () => homeResources(code))
+      .replace('<script type="module"', `<script>window.__APP_LOCALE__=${JSON.stringify(code)};</script>\n    <script type="module"`);
+    for (const [field, value] of [
+      ["og:locale", localeMeta[code].ogLocale],
+      ["og:url", new URL(localeMeta[code].homePath, home).href],
+      ["og:title", homeTitle(code)],
+      ["og:description", copy.summary],
+      ["twitter:title", homeTitle(code)],
+      ["twitter:description", copy.summary],
+    ] as const) html = replaceMeta(html, field, value);
+    return html;
+  }
+
+  return {
+    server: { proxy: { "/api": { target: "http://127.0.0.1:8787" } } },
+    plugins: [{
+      name: "maieat-site-address",
+      transformIndexHtml(html) {
+        return {
+          html: html.replaceAll("{{HOME_HEADING}}", escapeHtml(zh.heading))
+            .replace("{{HOME_DESCRIPTION}}", escapeHtml(zhDescription))
+            .replaceAll("{{HOME_SUMMARY}}", escapeHtml(zh.summary))
+            .replace("{{HOME_LINKS}}", homeLinks)
+            .replace("{{HOME_RESOURCES}}", homeResources("zh")),
+          tags: [
+            { tag: "link", attrs: { rel: "canonical", href: home } },
+            { tag: "link", attrs: { rel: "alternate", hreflang: "x-default", href: home } },
+            ...localeOrder.map((code) => ({
+              tag: "link",
+              attrs: {
+                rel: "alternate", hreflang: localeMeta[code].hreflang,
+                href: new URL(localeMeta[code].homePath, home).href,
+              },
+            })),
+            ...socialTags(home, homeTitle("zh"), zh.summary).map((attrs) => ({ tag: "meta", attrs })),
+            { tag: "script", attrs: { type: "application/ld+json" }, children: homeSchema(home, "zh") },
+          ],
+        };
+      },
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const path = new URL(req.url ?? "/", home).pathname;
+          if (path === "/en/" || path === "/en" || path === "/ja/" || path === "/ja") {
+            req.url = "/";
+            return next();
+          }
+          const page = pages.get(path);
+          if (!page) return next();
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          res.end(req.method === "HEAD" ? undefined : page);
+        });
+      },
+      generateBundle(_options, bundle) {
+        for (const [path, source] of pages) {
+          this.emitFile({ type: "asset", fileName: `${path.slice(1)}index.html`, source });
+        }
+        const paths = [...new Set(["/", ...localeOrder.map((code) => localeMeta[code].homePath), ...pages.keys()])];
+        const lastmod = new Date().toISOString().slice(0, 10);
+        const locations = paths.map((path) =>
+          `<url><loc>${new URL(path, home).href}</loc><lastmod>${lastmod}</lastmod></url>`).join("\n");
+        this.emitFile({ type: "asset", fileName: "robots.txt",
+          source: `User-agent: *\nDisallow: /api/\nSitemap: ${home}sitemap.xml\n` });
+        this.emitFile({ type: "asset", fileName: "sitemap.xml",
+          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations}\n</urlset>\n` });
+      },
+      writeBundle(options) {
+        const dir = options.dir ?? "dist";
+        const source = readFileSync(join(dir, "index.html"), "utf8");
+        for (const code of localeOrder) {
+          if (code === "zh") continue;
+          const target = join(dir, code);
+          mkdirSync(target, { recursive: true });
+          writeFileSync(join(target, "index.html"), localize(source, code));
+        }
+      },
+    }],
+  };
+});

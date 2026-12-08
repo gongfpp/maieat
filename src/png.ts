@@ -1,0 +1,79 @@
+const checksumTable = Uint32Array.from({ length: 256 }, (_, index) => {
+  let value = index;
+  for (let bit = 0; bit < 8; bit += 1) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+  return value;
+});
+
+function chunk(name: string, data: Uint8Array) {
+  const bytes = new Uint8Array(data.length + 12);
+  const fields = new DataView(bytes.buffer);
+  fields.setUint32(0, data.length);
+  bytes.set(new TextEncoder().encode(name), 4);
+  bytes.set(data, 8);
+  let crc = 0xffffffff;
+  for (let i = 4; i < bytes.length - 4; i += 1) crc = (crc >>> 8) ^ checksumTable[(crc ^ bytes[i]) & 255];
+  fields.setUint32(bytes.length - 4, crc ^ 0xffffffff);
+  return bytes;
+}
+
+export async function encodePng(
+  width: number,
+  height: number,
+  paint: (top: number, height: number) => Promise<ImageData>,
+  signal: AbortSignal,
+) {
+  const header = new Uint8Array(13);
+  const fields = new DataView(header.buffer);
+  fields.setUint32(0, width);
+  fields.setUint32(4, height);
+  header[8] = 8;
+  header[9] = 2;
+  const fragments: BlobPart[] = [
+    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header),
+  ];
+  const stream = new CompressionStream("deflate");
+  const writer = stream.writable.getWriter();
+  const reader = stream.readable.getReader();
+  const collect = (async () => {
+    for (let result = await reader.read(); !result.done; result = await reader.read()) {
+      fragments.push(chunk("IDAT", result.value));
+    }
+  })();
+  // Draw into a small canvas band and emit one continuous PNG scanline stream.
+  const bandHeight = 256;
+  const stride = 1 + width * 3;
+  try {
+    for (let top = 0; top < height; top += bandHeight) {
+      signal.throwIfAborted();
+      const count = Math.min(height - top, bandHeight);
+      const { data } = await paint(top, count);
+      signal.throwIfAborted();
+      const filtered = new Uint8Array(count * stride);
+      let pixel = 0;
+      for (let row = 0; row < count; row += 1) {
+        let offset = row * stride;
+        filtered[offset++] = 1;
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+        for (let x = 0; x < width; x += 1) {
+          filtered[offset++] = data[pixel] - red;
+          filtered[offset++] = data[pixel + 1] - green;
+          filtered[offset++] = data[pixel + 2] - blue;
+          red = data[pixel];
+          green = data[pixel + 1];
+          blue = data[pixel + 2];
+          pixel += 4;
+        }
+      }
+      await writer.write(filtered);
+    }
+    await writer.close();
+    await collect;
+  } catch (error) {
+    await Promise.allSettled([writer.abort(error), collect]);
+    throw error;
+  }
+  fragments.push(chunk("IEND", new Uint8Array()));
+  return new Blob(fragments, { type: "image/png" });
+}

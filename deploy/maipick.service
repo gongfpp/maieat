@@ -1,0 +1,25 @@
+[Unit]
+Description=MaiPick catalog and collection service
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=maipick
+StateDirectoryMode=0700
+WorkingDirectory=/opt/maipick/current
+Environment=NODE_ENV=production
+Environment=MAIPICK_HOST=127.0.0.1
+Environment=PORT=18787
+Environment=MAIPICK_DB=/var/lib/maipick/maipick.sqlite
+Environment=MAIPICK_TRUST_PROXY=1
+EnvironmentFile=/etc/maipick/production.env
+ExecStart=/usr/bin/node --experimental-sqlite server/main.mjs
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

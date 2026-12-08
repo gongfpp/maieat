@@ -1,0 +1,52 @@
+const legacyOrigin = "https://maipick.gongfpp.icu";
+const edgeCustomOrigin = "https://maieat.gongfpp.icu";
+
+function json(value, status = 200) {
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+function originAllowed(origin, site, edgeOrigin) {
+  return origin === site || origin === edgeCustomOrigin || origin === legacyOrigin || origin === "https://maipick-tools.pages.dev"
+    || (edgeOrigin && origin === edgeOrigin);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      if (request.method === "GET" && url.pathname === "/api/account" &&
+          !/(?:^|;\s*)mp_session=[A-Za-z0-9_-]{43}(?:;|$)/.test(request.headers.get("cookie") ?? "")) {
+        return json({ account: null });
+      }
+      const origin = request.headers.get("origin");
+      if (request.method !== "GET" && origin && !originAllowed(origin, url.origin, env.EDGE_ORIGIN)) {
+        return json({ error: "请求来源无效。" }, 403);
+      }
+      if (env.API_READ_ONLY === "1" && request.method !== "GET" && request.method !== "HEAD") {
+        return json({ error: "正在维护账号和分享服务，请稍后再试。" }, 503);
+      }
+      try {
+        const address = request.headers.get("CF-Connecting-IP") ?? "local";
+        const name = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(address));
+        const digest = new Uint8Array(name);
+        const key = Array.from(digest, (value) => value.toString(16).padStart(2, "0")).join("");
+        const headers = new Headers(request.headers);
+        headers.set("X-MaiPick-Rate-Key", key);
+        return await env.API.getByName(`traffic-${digest[0] % 64}`).fetch(new Request(request, { headers }));
+      } catch (error) {
+        console.error("MaiPick edge binding failed", error?.name);
+        return json({ error: "暂时无法连接清单服务。" }, 502);
+      }
+    }
+    if (/^\/s\/[A-Za-z0-9_-]{43}\/?$/.test(url.pathname)) {
+      const response = await env.ASSETS.fetch(new Request(new URL("/", url), request));
+      const headers = new Headers(response.headers);
+      headers.set("X-Robots-Tag", "noindex");
+      const shared = new Response(response.body, { status: response.status, headers });
+      return new HTMLRewriter().on('meta[property="og:url"]', {
+        element(meta) { meta.setAttribute("content", new URL(url.pathname, url.origin).href); },
+      }).transform(shared);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

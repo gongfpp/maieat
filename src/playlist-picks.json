@@ -1,0 +1,641 @@
+{
+  "13-plus": {
+    "region": "cn",
+    "title": {
+      "zh": "舞萌 DX 13+ 吃分谱面推荐",
+      "en": "maimai DX 13+ score-farming charts",
+      "ja": "maimai DX 13+ スコア稼ぎ譜面"
+    },
+    "picks": [
+      { "id": "1022", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV1mFJG68EuA/",
+        "tip": {
+          "zh": "快速点按与触摸切换，适合先试键盘型配置。",
+          "en": "Fast taps and touch transitions are a good first test for tap-focused players.",
+          "ja": "タップが得意なら、高速打鍵とタッチの切り替えから。"
+        }
+      },
+      { "id": "1490", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV1bQ4y1w7J4/",
+        "tip": {
+          "zh": "先听熟中段的跳拍再上机，留意切回触摸后的节奏。",
+          "en": "Count the syncopated middle before playing and keep the rhythm into the touch notes.",
+          "ja": "中盤のシンコペーションを聞き、タッチに移っても拍を保ちます。"
+        }
+      },
+      { "id": "1527", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV11M4m1z7wk/",
+        "tip": {
+          "zh": "适合愿意先拆滑条手序的玩家，试打两段就知道自己是否顺手。",
+          "en": "Study the slide order first and test a couple of passages to see if it suits you.",
+          "ja": "スライドの運指を整理して、まず二つの区間を試しましょう。"
+        }
+      },
+      { "id": "446", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV13rpMetEUn/",
+        "tip": {
+          "zh": "用来判断后半首的体力能不能跟上。持续点按能守住准度再考虑刷分。",
+          "en": "Check whether your stamina and sustained tap accuracy hold through the second half.",
+          "ja": "後半の持久力を確認。連続タップで精度を保てたら周回候補に。"
+        }
+      },
+      { "id": "1512", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_wjgcrynww2/dx/master",
+        "tip": {
+          "zh": "谱面有较多 HOLD 和滑条。擅长用空闲手接下一颗键，可以先试。",
+          "en": "Frequent holds and slides reward using the free hand for the next tap.",
+          "ja": "ホールドとスライドが多い譜面。空いた手で次のタップを取れるなら候補に。"
+        }
+      },
+      { "id": "841", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_4p2nxa5vbz/std/master",
+        "tip": {
+          "zh": "标准谱以点按为主。先把连续段的分手稳定下来。",
+          "en": "This Standard chart is tap-heavy. Settle on a reliable hand split for the continuous sections.",
+          "ja": "タップ主体のスタンダード。連続区間の運指を安定させましょう。"
+        }
+      },
+      { "id": "1566", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_pz2vq7qgsy/dx/master",
+        "tip": {
+          "zh": "看 175 根滑条能不能和键盘一起打稳，适合当综合试打。",
+          "en": "Its 175 slides make it a good combined test of button and slide accuracy.",
+          "ja": "スライド175個。タップとスライドを合わせた総合力の確認に。"
+        }
+      },
+      { "id": "1447", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_fm6tv2egxr/dx/master",
+        "tip": {
+          "zh": "物量不到 700，BREAK 有 69 个。分数容易集中在几个绝赞段。",
+          "en": "Fewer than 700 notes with 69 BREAKs. Pay attention to the accuracy of those highlighted passages.",
+          "ja": "700ノーツ未満でBREAKが69個。絶賛区間の精度を意識しましょう。"
+        }
+      },
+      { "id": "837", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV1bjyDYgEun/",
+        "tip": {
+          "zh": "物量只有 487。慢星打得准的人优先试，划早了往往比跟不上更麻烦。",
+          "en": "Only 487 notes. Try it early if your slow-slide timing is reliable.",
+          "ja": "487ノーツ。低速スライドのタイミングに自信があれば先に試しましょう。"
+        }
+      },
+      { "id": "701", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_cxzqgxbgxc/std/master",
+        "tip": {
+          "zh": "728 个 TAP、13 个绝赞。把注意力放在连续点按里的准度。",
+          "en": "With 728 TAPs and 13 BREAKs, focus on accuracy through the tap runs.",
+          "ja": "TAPが728個、BREAKが13個。連続タップの精度を意識しましょう。"
+        }
+      },
+      { "id": "1573", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_gj44zdw86h/dx/master",
+        "tip": {
+          "zh": "点按和绝赞都不少。先试绝赞的准度能不能一直守到最后。",
+          "en": "A tap-heavy chart with many BREAKs. Check whether you keep BREAK accuracy to the finish.",
+          "ja": "タップ主体でBREAKも多め。最後まで絶賛の精度を保てるか確認。"
+        }
+      },
+      { "id": "1564", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_wwtehvpazq/dx/master",
+        "tip": {
+          "zh": "点按多，也会切进触摸。适合对比自己两种输入方式的准度。",
+          "en": "Plenty of taps plus touch notes, useful for comparing accuracy across the two input styles.",
+          "ja": "タップが多くタッチもある譜面。入力の切り替えで精度が落ちないか確認。"
+        }
+      },
+      { "id": "1734", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_8jynpy7hv8/dx/master",
+        "tip": {
+          "zh": "634 物量，触摸少。可先看唱段里点按是否稳，再处理滑条。",
+          "en": "At 634 notes with little touch, check vocal-section taps first and then work on slides.",
+          "ja": "634ノーツでタッチ少なめ。歌の区間のタップを固めてからスライドへ。"
+        }
+      },
+      { "id": "1387", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_avxrabed77/dx/master",
+        "tip": {
+          "zh": "定数不高但总物量接近千。打长串键不易失准的话，可以尝试。",
+          "en": "Its constant is modest within 13+ but it has nearly 1,000 notes. Try it if longer runs suit you.",
+          "ja": "定数は13+の中で低めですが、千ノーツ近い譜面。長い連打が得意なら候補に。"
+        }
+      },
+      { "id": "1584", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_6sq8vzaytt/dx/master",
+        "tip": {
+          "zh": "先看触摸结束后能否恢复点按节奏，避免切换处掉分。",
+          "en": "Check how smoothly you find the tap rhythm again after the touch notes.",
+          "ja": "タッチの後でタップのリズムに戻りやすいか確認しましょう。"
+        }
+      },
+      { "id": "1556", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_5nmm9vykwv/dx/master",
+        "tip": {
+          "zh": "100 个绝赞。先把绝赞前的普通键按稳，再比较不同段落的得分。",
+          "en": "There are 100 BREAKs. Stabilize the regular taps leading up to them and compare the harder passages.",
+          "ja": "BREAKが100個。直前のタップを安定させて、難所の精度を比べましょう。"
+        }
+      },
+      { "id": "1143", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_6rh2qd5vmg/dx/master",
+        "tip": {
+          "zh": "按键占大头，配有一定量滑条和触摸。适合做 13.7 的综合试打。",
+          "en": "Mostly taps with enough slides and touch to make a well-rounded trial at 13.7.",
+          "ja": "タップ主体でスライドとタッチもあり、13.7の総合的な腕試しに。"
+        }
+      },
+      { "id": "1459", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_h749sd86qq/dx/master",
+        "tip": {
+          "zh": "物量 684，绝赞只有 10 个。适合关注普通键、长按和滑条的持续准度。",
+          "en": "At 684 notes with just 10 BREAKs, focus on sustained accuracy across the standard inputs.",
+          "ja": "684ノーツ、BREAKは10個。基本配置の安定感を確かめるのに向きます。"
+        }
+      },
+      { "id": "1383", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_cd6y3d8n48/dx/master",
+        "tip": {
+          "zh": "低位 13+，点按占比高。先试触摸切换时会不会断掉节奏。",
+          "en": "A tap-heavy lower 13+. Try it to see whether the touch transitions interrupt your timing.",
+          "ja": "13+の下位でタップ主体。タッチとの切り替えで拍が崩れないか確認。"
+        }
+      },
+      { "id": "1633", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_3xtpy7mvff/dx/master",
+        "tip": {
+          "zh": "适合做一张键盘主导、又需要兼顾滑条的换手测试。",
+          "en": "A tap-led hand-switching test with enough slides to keep both hands busy.",
+          "ja": "タップ中心にスライドもあり、両手の入れ替えの確認に向きます。"
+        }
+      }
+    ]
+  },
+  "star-slides": {
+    "region": "cn",
+    "title": {
+      "zh": "星星B必玩歌单",
+      "en": "Must-play maimai slide charts",
+      "ja": "星好き必プレイ譜面"
+    },
+    "description": {
+      "zh": "20 首国服舞萌 DX 星星谱面，从入门滑条、夹键到慢星和一笔画，附曲绘、谱面信息及参考。",
+      "en": "Twenty Mainland China slide charts, from approachable routes to delayed starts and linked slides.",
+      "ja": "中国版 maimai DX の星譜面20曲。基本のスライドから、遅い始動や一筆書きまで。"
+    },
+    "method": {
+      "zh": "从熟歌或配置单纯的谱开始。先听清星头到起划的间隔，再练滑条里的按键和连续手序。选谱参考玩家的星星教学和手元，也看星星在整张谱里的占比。",
+      "en": "Start with a familiar song or a simpler chart. Count from the star head to the slide start, then work on taps between slides and linked routes. Picks draw on community tutorials, gameplay and slide counts.",
+      "ja": "知っている曲や配置が素直な曲から。星の始点とスライドの始動の間をつかみ、その後にスライド中のタップや連続配置を練習しましょう。"
+    },
+    "picks": [
+      { "id": "1132", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV1wC4y1j7gd/",
+        "tip": {
+          "zh": "先用红转紫熟悉滑条与普通按键的切换，再试着把星头的出手时间打齐。",
+          "en": "A good bridge from EXPERT. Keep the star-head timing steady while switching between slides and taps.",
+          "ja": "赤譜面から紫へ。タップとスライドを切り替えても星の始点の精度を保ちましょう。"
+        }
+      },
+      { "id": "601", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV14rZvBsEbg/",
+        "tip": {
+          "zh": "滑条把手带向屏幕各处，拿来练左右手换位置和回位。",
+          "en": "The routes travel across the screen, making this a good drill for repositioning both hands.",
+          "ja": "画面を広く移動するスライドで、両手の移動と戻しを練習できます。"
+        }
+      },
+      { "id": "189", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_7cxc644b4p/std/master",
+        "tip": {
+          "zh": "把每条滑条的起点和终点看成一组。打熟后再提速读下一颗星。",
+          "en": "Read each slide as one start-and-end pair, then work on spotting the next star earlier.",
+          "ja": "スライドの始点と終点をひと組で読み、慣れたら次の星を早めに見ましょう。"
+        }
+      },
+      { "id": "1572", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_dapg6k2bnc/dx/master",
+        "tip": {
+          "zh": "滑条有 163 个。试着让划完的手停在能接下一段的位置。",
+          "en": "With 163 slides, there is plenty of practice landing each hand where the next route needs it.",
+          "ja": "スライドは163個。次の配置を取りやすい位置で手を止める練習に。"
+        }
+      },
+      { "id": "837", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV1bjyDYgEun/",
+        "tip": {
+          "zh": "慢星起手。先听伴奏再起划。试打时专门留意拍下星头之后等待了多久。",
+          "en": "Slow slide starts. Listen for the rhythm before sliding. Pay attention to the wait after tapping the star head.",
+          "ja": "低速スライド。星の始点を押してからスライドを始めるまでの間を、伴奏で数えてみましょう。"
+        }
+      },
+      { "id": "117", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV1SUoLYyEsG/",
+        "tip": {
+          "zh": "变速一笔画。一笔画跟着星头速度走，结尾先分清哪只手接下一颗星。",
+          "en": "Variable-speed chains. Follow the star head through the changing speed and decide which hand takes the next star in the ending.",
+          "ja": "変速一筆書き。一筆書きは星の速度に合わせ、終盤で次の星を取る手を先に決めます。"
+        }
+      },
+      { "id": "1353", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_dey57vqdh7/dx/master",
+        "tip": {
+          "zh": "熟悉旋律后试着少看手，多看滑条终点和它旁边的按键。",
+          "en": "Use the familiar melody to look ahead to slide endpoints and nearby taps.",
+          "ja": "歌のリズムを頼りに、スライドの終点とその近くのタップを先読みしましょう。"
+        }
+      },
+      { "id": "832", "type": "standard", "index": 3, "source": "https://www.bilibili.com/opus/461149354380109054",
+        "tip": {
+          "zh": "看手元找拍划的时间差，试打时分别留意自己是划早了还是留了尾。",
+          "en": "Study the gap between the tap and the slide start, then watch for early starts or missed tails.",
+          "ja": "拍と始動のずれに注目し、早入りと終点残しを分けて確認しましょう。"
+        }
+      },
+      { "id": "513", "type": "standard", "index": 4, "source": "https://www.bilibili.com/opus/461149354380109054",
+        "tip": {
+          "zh": "曲名说到做到。速度变化后重新听拍，留意同样的动作需要多快划完。",
+          "en": "The speed changes as the title promises. Listen for the new beat before committing to the slide.",
+          "ja": "曲名どおりテンポが変わります。切り替わった拍を聞いてからスライドしましょう。"
+        }
+      },
+      { "id": "417", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV1Bg411L79H/",
+        "tip": {
+          "zh": "夹键和错位的入门代表。先把两只手各自负责的键和滑条分清。",
+          "en": "A staple for staggered taps around slides. Assign the taps and routes to each hand first.",
+          "ja": "海ユリ配置の定番。片手のスライドと反対の手で取るタップを先に整理しましょう。"
+        }
+      },
+      { "id": "1279", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV1WW42197zB/",
+        "tip": {
+          "zh": "拍划会跟着 BPM 改变。辨认减速段后，划速跟拍子走。",
+          "en": "The tap-slide timing follows the tempo changes. Spot the slowdown and adjust with the beat.",
+          "ja": "減速する拍スラを確認し、変化した拍にスライドの手を合わせます。"
+        }
+      },
+      { "id": "337", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV1pZ421u7SZ/",
+        "tip": {
+          "zh": "先用一段确认星头和滑条的拍点，再把同样的数拍方式带进下一组。",
+          "en": "Count the star head and the slide separately in one passage, then repeat the exercise in the next.",
+          "ja": "星の始点と始動の拍を一段ずつ確認してから、次のまとまりにつなぎましょう。"
+        }
+      },
+      { "id": "835", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_qcc4sxjche/std/master",
+        "tip": {
+          "zh": "标准紫的滑条超过半数。适合集中练路线，也能看出哪只手更容易留尾。",
+          "en": "Slides make up more than half the notes on the Standard MASTER. Use it to spot which hand drops more tails.",
+          "ja": "スタンダード紫は半数以上がスライド。終点を残しやすい手の確認に向きます。"
+        }
+      },
+      { "id": "1340", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_9j25z3t2nn/dx/master",
+        "tip": {
+          "zh": "218 个滑条，且没有 HOLD。专心看路线方向和两手换边。",
+          "en": "With 218 slides and no HOLD notes, this is a good chart for practising route direction and changing sides.",
+          "ja": "スライド218個、HOLDなし。軌道の方向と左右の手の入れ替えを練習できます。"
+        }
+      },
+      { "id": "690", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_bzne4wbbny/std/master",
+        "tip": {
+          "zh": "星星密，夹着不少普通键。练习时让空着的手去接键。",
+          "en": "There are plenty of slides and taps. Practise taking the extra taps with the free hand.",
+          "ja": "スライドとタップが多い譜面。空いている手でタップを拾う練習に。"
+        }
+      },
+      { "id": "694", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_nwr7538z4e/std/master",
+        "tip": {
+          "zh": "星星和绝赞都多。先保证滑条结束，再看下一颗绝赞落在哪只手。",
+          "en": "Practise finishing each slide and spotting which hand takes the next BREAK note.",
+          "ja": "スライドを取り切ってから、次のBREAKをどちらの手で取るか確認しましょう。"
+        }
+      },
+      { "id": "1566", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_pz2vq7qgsy/dx/master",
+        "tip": {
+          "zh": "175 个滑条配上大量按键。适合检验从连续划星回到键盘后的准度。",
+          "en": "With 175 slides alongside busy taps, this is a good test of accuracy when returning to the buttons.",
+          "ja": "スライド175個と多数のタップ。スライドからタップに戻るときの精度を確かめましょう。"
+        }
+      },
+      { "id": "308", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV1CA411T7JX/",
+        "tip": {
+          "zh": "约一半都是滑条。多段折线接在一起，先拆哪只手划哪一段。",
+          "en": "About half the notes are slides. Assign each hand a section before linking the bent routes.",
+          "ja": "約半分がスライド。折れた軌道をつなぐ前に、担当する手を決めましょう。"
+        }
+      },
+      { "id": "1236", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV1WW42197zB/",
+        "tip": {
+          "zh": "连续滑条。拿连续滑条练整段手序。先拆两组，再把组与组之间接起来。",
+          "en": "Continuous slides. Practise the hand order in short groups, then join two groups without breaking the flow.",
+          "ja": "連続スライド。連続スライドの手順を短いまとまりに分け、2つのまとまりを続けてつなぎます。"
+        }
+      },
+      { "id": "82", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV1pH4y1m72i/",
+        "tip": {
+          "zh": "双押星星与防蹭。标准版追星。中段先拆双押星星，再补按键散点，避免在划星时误触。",
+          "en": "Paired stars and accuracy. Use the original standard chart. Work on paired slide starts in the middle, then add the scattered taps while avoiding stray inputs.",
+          "ja": "同時始点と巻き込み対策。スタンダード譜面。中盤の同時始点を先に練習し、巻き込みに注意しながら周囲のタップを加えましょう。"
+        }
+      }
+    ],
+    "references": [
+      "https://www.bilibili.com/opus/461149354380109054",
+      "https://www.bilibili.com/video/BV1WW42197zB/"
+    ]
+  },
+  "stamina": {
+    "region": "cn",
+    "title": {
+      "zh": "喝完魔爪必玩歌单",
+      "en": "Must-play maimai stamina charts",
+      "ja": "体力派の必プレイ譜面"
+    },
+    "description": {
+      "zh": "20 首国服舞萌 DX 物量谱，练交互、密集点按、触摸切换和后半程准度。",
+      "en": "Twenty Mainland China maimai DX stamina charts for dense taps, transitions and late-chart accuracy.",
+      "ja": "中国版 maimai DX の体力譜面20曲。密集タップ、交互押し、タッチへの切り替え、後半の精度を練習できます。"
+    },
+    "method": {
+      "zh": "从动作最省的一张开始，打完比较前后半程的准度。歌单优先挑总物量较高、按键或触摸明显集中的谱面，在曲库物量之外参考玩家的体力专项。数字只说明总量，体感还要上机试。",
+      "en": "Start on a chart you can play with small movements. Compare your accuracy across both halves. The picks combine high note counts and community stamina practice; totals alone do not measure all the bursts.",
+      "ja": "小さな動きで取れる譜面から始め、前半と後半の精度を比べましょう。物量やタップ・タッチの比率に加えて、プレイヤーの体力練習向け解説も参考にしています。"
+    },
+    "picks": [
+      { "id": "1481", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_qqgw5ydb5m/dx/master",
+        "tip": {
+          "zh": "先用这张 13 级热身。触摸后的回位如果拖慢，下一轮就缩小动作。",
+          "en": "Start warming up on this level 13. If the return from touch notes feels late, make the movement smaller.",
+          "ja": "13のウォームアップ用。タッチ後に戻るのが遅いときは動きを小さく。"
+        }
+      },
+      { "id": "1401", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_4w867mwxn9/dx/master",
+        "tip": {
+          "zh": "用 903 物量练持续点按和触摸换区。看空闲手能不能提前回键。",
+          "en": "Use the 903-note mix of taps and touch to practise resetting your free hand early.",
+          "ja": "903ノーツでタップとタッチの切り替え。空いた手を早めに戻しましょう。"
+        }
+      },
+      { "id": "1697", "type": "dx", "index": 4, "source": "https://dxrating.net/zh-hans/songs/dsng_xz8nfc5bn4/dx/remaster",
+        "tip": {
+          "zh": "白谱 922 物量。留意每次划完星后，第一颗按键有没有压拍。",
+          "en": "The 922-note Re:MASTER tests whether your first tap after a slide lands on time.",
+          "ja": "白譜面は922ノーツ。スライド直後の一打がずれないか確認しましょう。"
+        }
+      },
+      { "id": "1387", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_avxrabed77/dx/master",
+        "tip": {
+          "zh": "很多分数来自持续点按。选一段重复打，看看能否始终用同样的发力。",
+          "en": "Sustained taps are a big part of the chart. Repeat a passage while keeping your effort even.",
+          "ja": "タップの多い譜面。ひと区間を繰り返し、最後まで同じ力加減で。"
+        }
+      },
+      { "id": "363", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV1onP7ziEYQ/",
+        "tip": {
+          "zh": "密集点按。选 DX 紫谱。先用小动作处理连续键段，再看触摸键结束后能不能马上回到节奏。",
+          "en": "Dense taps. Choose DX MASTER. Keep movements small through tap runs and find the beat again on the return from touch notes.",
+          "ja": "密集タップ。DXの紫譜面。連続タップは小さく動き、タッチの後でリズムに戻れるか確認します。"
+        }
+      },
+      { "id": "1617", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV1HG411y767/",
+        "tip": {
+          "zh": "按键和滑条切换。点按多，也会切到滑条。练习时让空闲手提前回位，后半首尽量维持同样的动作幅度。",
+          "en": "Tap-to-slide transitions. There are many taps and several slide transitions. Reset your free hand early and keep your movements the same size in the second half.",
+          "ja": "タップからスライドへの切り替え。タップの量が多く、スライドへの切り替えもあります。空いた手を早めに戻し、後半も動きの幅を保ちましょう。"
+        }
+      },
+      { "id": "670", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_yv3v9yjhxz/std/master",
+        "tip": {
+          "zh": "以按键为主，夹着不少星星。先保证双手都有活干，避免一只手提前酸。",
+          "en": "The chart is tap-heavy with plenty of slides. Distribute the work between both hands.",
+          "ja": "タップ主体でスライドも多い譜面。片手だけを酷使しない運指を試しましょう。"
+        }
+      },
+      { "id": "1503", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_ba9dmpqka9/dx/master",
+        "tip": {
+          "zh": "过千物量的 13+。滑条结束后马上松手，回到下一串点按。",
+          "en": "This 13+ has over 1,000 notes. Release cleanly after a slide and reset for the next taps.",
+          "ja": "千ノーツを超える13+。スライドの直後に次のタップへ戻れるか確認。"
+        }
+      },
+      { "id": "1308", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_26wypmdztn/dx/master",
+        "tip": {
+          "zh": "751 个 TAP 适合看持续输出，打第二次时比较后段有没有明显掉准。",
+          "en": "With 751 TAPs, use two runs to check how well late accuracy holds up.",
+          "ja": "TAPが751個。二回試して、後半で精度が落ちるか比べましょう。"
+        }
+      },
+      { "id": "1208", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_p7snqpa3an/dx/master",
+        "tip": {
+          "zh": "键盘和滑条都要处理。最累时尽量别把划星动作甩得更大。",
+          "en": "Both taps and slides matter. When tired, resist making the slide motions larger.",
+          "ja": "タップもスライドも多め。疲れてもスライドの動きを大きくしすぎないように。"
+        }
+      },
+      { "id": "1400", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_57dt4vhm57/dx/master",
+        "tip": {
+          "zh": "789 个 TAP。把注意力放在打得久还均匀，别光盯着手速。",
+          "en": "There are 789 TAPs. Focus on steady, sustained output through the full chart.",
+          "ja": "TAPが789個。速さだけに頼らず、最後まで打鍵を均等に。"
+        }
+      },
+      { "id": "840", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_bg9rnarsws/std/master",
+        "tip": {
+          "zh": "862 个 TAP，连打时找能持续的力度。第二遍对照绝赞准度。",
+          "en": "There are 862 TAPs. Find a sustainable touch and compare BREAK accuracy on a second run.",
+          "ja": "TAPが862個。続けやすい打鍵の強さを探し、二回目はBREAKの精度を比べましょう。"
+        }
+      },
+      { "id": "1319", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_5crgyhsvz2/dx/master",
+        "tip": {
+          "zh": "1096 物量，还要多次切触摸。越到后面越适合检查回键速度。",
+          "en": "Its 1,096 notes include plenty of touch. Check how quickly your hands return to taps late in the chart.",
+          "ja": "1096ノーツでタッチも多め。後半にタップへ戻る動きを確認しましょう。"
+        }
+      },
+      { "id": "1333", "type": "dx", "index": 4, "source": "https://www.bilibili.com/video/BV1Qx421D7FN/",
+        "tip": {
+          "zh": "白谱 1103 个 TAP。拿来测交互能不能一直守住相同速度。",
+          "en": "The Re:MASTER has 1,103 TAPs. Test whether you can sustain even alternations.",
+          "ja": "白譜面はTAPが1103個。交互押しの速度が最後までぶれないか試せます。"
+        }
+      },
+      { "id": "1575", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_5n6nxqkq2e/dx/master",
+        "tip": {
+          "zh": "1007 个 TAP。想挑战下位 14 的续航，可用这首做基准。",
+          "en": "Its 1,007 TAPs make it a benchmark for moving up to level 14 stamina charts.",
+          "ja": "1007個のTAPを持つ14。14の体力譜面へ移る目安に。"
+        }
+      },
+      { "id": "1472", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_gamyqctmcz/dx/master",
+        "tip": {
+          "zh": "过千物量外还有很多绝赞。留意点按和触摸切换后会不会丢节奏。",
+          "en": "A thousand-plus notes and many BREAKs. Check your timing when switching back from touch.",
+          "ja": "千ノーツ超でBREAKも多め。タッチから戻った直後にリズムを外さないように。"
+        }
+      },
+      { "id": "772", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_5vnkdrqp32/std/master",
+        "tip": {
+          "zh": "标准 14 的高物量综合谱，滑条和点按都要跟上。先找能喘口气的段落。",
+          "en": "A dense Standard 14 with both slides and taps. Identify the passages where you can reset.",
+          "ja": "物量の多いスタンダード14。スライドとタップを処理しながら、息を整えられる区間を探しましょう。"
+        }
+      },
+      { "id": "1576", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_g3ya3eqsrg/dx/master",
+        "tip": {
+          "zh": "1168 物量，适合放在最后一首测试。前段打得省，后段才容易守住。",
+          "en": "At 1,168 notes, it makes a closing test. Keep the first half economical to stay accurate later.",
+          "ja": "1168ノーツの締めに。前半の動きを抑え、後半の精度が残るか試しましょう。"
+        }
+      },
+      { "id": "1832", "type": "dx", "index": 3, "source": "https://www.bilibili.com/video/BV19EQsYtEAr/",
+        "tip": {
+          "zh": "长段续航与绝赞。谱面里有较多绝赞。观察持续段后会不会在绝赞处丢准，记下最容易松掉节奏的那一段。",
+          "en": "Endurance and BREAK notes. This chart has many BREAK notes. Watch for accuracy loss on them after long sections and note where your rhythm begins to slip.",
+          "ja": "持久力とBREAK。BREAKが多い譜面。長い区間の後にBREAKの精度が落ちるかを見て、リズムが崩れやすい場所を覚えます。"
+        }
+      },
+      { "id": "446", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV13rpMetEUn/",
+        "tip": {
+          "zh": "后半首准度。把它当作当天的续航测试。关注后半首的持续点按，练习时比较前后半首的准度。",
+          "en": "Second-half accuracy. Use it to check your endurance for the day. Focus on the sustained taps and compare accuracy between the two halves.",
+          "ja": "後半の精度。その日の持久力チェックに。連続タップを意識し、前半と後半の精度を見比べます。"
+        }
+      }
+    ],
+    "references": [
+      "https://www.bilibili.com/video/BV1FBYVz6Ecn/",
+      "https://www.bilibili.com/video/BV1ihVfzVEYk/"
+    ]
+  },
+  "quirky-charts": {
+    "region": "cn",
+    "title": {
+      "zh": "有特点的雷谱",
+      "en": "Unusual maimai charts",
+      "ja": "クセの強い譜面"
+    },
+    "description": {
+      "zh": "20 首国服舞萌 DX 怪谱，收录转生苹果、像笨蛋一样、南十字和室内系 trackmaker。选出有趣、反直觉或打过一次就记得的配置。",
+      "en": "Twenty unusual Mainland China maimai DX charts, from Reincarnation Apple and Baka Mitai to Southern Cross and Indoor Trackmaker.",
+      "ja": "転生林檎、ばかみたい、Southern Cross、インドア系ならトラックメイカーなど、中国版で遊べるクセのある譜面20曲。"
+    },
+    "method": {
+      "zh": "这份是尝鲜单。先看每张的怪点，再决定要不要盲打。低物量、长押、满屏触摸和整段交互都可能入选，雷点和好玩可以出现在同一张谱里。",
+      "en": "A discovery list for memorable gimmicks. Read what makes each chart unusual or go in blind. Low note counts, long holds, touch floods and sustained alternations can all make a chart stand out.",
+      "ja": "初見で遊びたくなるクセの強い譜面を集めました。ノーツの少なさ、ロングホールド、タッチ過多、長い交互押しなど、驚きどころを添えています。"
+    },
+    "references": [],
+    "picks": [
+      { "id": "1773", "type": "dx", "index": 3, "alias": "转生苹果", "source": "https://dxrating.net/zh-hans/songs/dsng_qhny5ehpc7/dx/master",
+        "tip": {
+          "zh": "转生苹果。13 级里有 123 个滑条，想按歌的节奏一路顺划，先看清每条星星的出手和收尾。",
+          "en": "Reincarnation Apple has 123 slides. The fun is in working out where each route starts and ends against the vocal rhythm.",
+          "ja": "転生林檎。13でスライド123個。歌のリズムに対して軌道の始動と終点を確かめるのが面白い譜面。"
+        }
+      },
+      { "id": "1504", "type": "dx", "index": 3, "alias": "像笨蛋一样", "source": "https://www.youtube.com/watch?v=R-bOSMjq1Yw",
+        "tip": {
+          "zh": "像笨蛋一样。紫谱只有 278 物量，却分给了 35 个绝赞。听歌放松，漏一颗看掉分就清醒了。",
+          "en": "Baka Mitai is a 278-note MASTER with 35 BREAKs. A laid-back song and a surprisingly costly miss.",
+          "ja": "ばかみたいの紫は278ノーツにBREAKが35個。ゆったり聴いていると一つのミスが響きます。"
+        }
+      },
+      { "id": "1333", "type": "dx", "index": 4, "alias": "南十字", "source": "https://www.bilibili.com/video/BV1Qx421D7FN/",
+        "tip": {
+          "zh": "南十字选白谱。1194 个音符里 1103 个都是 TAP，喜欢高速交互的人和怕交互的人会给出两个评价。",
+          "en": "Choose Re:MASTER. There are 1,103 TAPs out of 1,194 notes, so your opinion may depend on how much you enjoy fast alternations.",
+          "ja": "白譜面を選択。1194ノーツ中1103個がTAPで、高速交互が好きかどうかで印象が変わります。"
+        }
+      },
+      { "id": "1358", "type": "dx", "index": 3, "alias": "室内系 trackmaker", "source": "https://www.bilibili.com/video/BV1upx1zxELn/",
+        "tip": {
+          "zh": "室内系。节奏听着松弛，紫谱里要在长按、点按和滑条之间反复换手。建议先看手元的分工。",
+          "en": "The song sounds relaxed, while MASTER keeps switching between holds, taps and slides. Watch how the player splits the work.",
+          "ja": "曲はゆったりめ。紫ではホールド、タップ、スライドの手の分担を手元動画で確認すると面白い。"
+        }
+      },
+      { "id": "1597", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_xsmn2rbm4f/dx/master",
+        "tip": {
+          "zh": "465 物量里 281 个是 HOLD。歌名说不换气，手指也经常被长按占住。",
+          "en": "Of 465 notes, 281 are HOLDs. The title is about not breathing, and the chart keeps your fingers busy in much the same spirit.",
+          "ja": "465ノーツ中281個がHOLD。曲名どおり息をつく間もなく、長押しで指がふさがります。"
+        }
+      },
+      { "id": "1590", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_crp3npesms/dx/master",
+        "tip": {
+          "zh": "242 个绝赞占了将近三成。打得热闹，结算也特别诚实。",
+          "en": "Nearly three in ten notes are BREAKs. Lots of sparkle, and the score makes every error visible.",
+          "ja": "242個、約3割がBREAK。派手なぶん、精度の乱れもスコアに出ます。"
+        }
+      },
+      { "id": "1282", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_4vnmt9rbah/dx/master",
+        "tip": {
+          "zh": "童谣般的前奏只是开场，曲风反差和 221 个 HOLD 让这张谱很难当普通 13+ 打。",
+          "en": "The nursery-like opening gives way to a sharp change of mood, with 221 HOLDs to contend with.",
+          "ja": "童謡のような冒頭から空気が一変。221個のHOLDもあって印象に残る13+です。"
+        }
+      },
+      { "id": "70", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_zwa9csdmt9/dx/master",
+        "tip": {
+          "zh": "圣诞歌选 DX 紫谱。302 个 TOUCH，标准谱打熟了也别按原来的手法直接上。",
+          "en": "Choose DX MASTER for 302 TOUCH notes. Familiarity with the original chart will only get you so far.",
+          "ja": "DX紫はTOUCHが302個。スタンダード版とは別のつもりで挑みましょう。"
+        }
+      },
+      { "id": "229", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_zg6yx3pa2n/std/master",
+        "tip": {
+          "zh": "洗衣房 disco 配洗衣机。全谱才 383 物量，偏偏有 116 个滑条，机台和曲名都在转。",
+          "en": "Coin-laundry disco on a washing-machine-shaped cabinet. It has 116 slides in a chart of only 383 notes.",
+          "ja": "コインランドリーのディスコを洗濯機で。383ノーツのうち116個がスライドです。"
+        }
+      },
+      { "id": "753", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_mmbzna6t9f/std/master",
+        "tip": {
+          "zh": "428 物量里 215 个滑条，没有 HOLD。想挑战拿半张谱当滑条打就选它。",
+          "en": "No HOLDs and 215 slides out of 428 notes. Pick it when you want the chart to feel like one long slide exercise.",
+          "ja": "428ノーツのうち215個がスライドでHOLDはゼロ。スライド漬けの一本です。"
+        }
+      },
+      { "id": "308", "type": "standard", "index": 3, "source": "https://www.bilibili.com/video/BV1CA411T7JX/",
+        "tip": {
+          "zh": "几乎一颗星头就配一根滑条。老谱的一连串折线，光看数量很容易低估。",
+          "en": "Almost every tap starts a slide. The linked, bent paths look far simpler on paper than they feel.",
+          "ja": "ほぼすべてのタップがスライドの始点。連続する折れ軌道は物量以上に手ごわい。"
+        }
+      },
+      { "id": "777", "type": "standard", "index": 4, "source": "https://www.bilibili.com/video/BV1WW42197zB/",
+        "tip": {
+          "zh": "白谱 398 物量。用少量按键穿过密集的星星，打完再试紫谱会有换歌的感觉。",
+          "en": "Just 398 notes on Re:MASTER. A slide-heavy chart that feels very different from the MASTER.",
+          "ja": "398ノーツの白譜面。スライドが目立ち、紫譜面と続けて遊ぶと違いを楽しめます。"
+        }
+      },
+      { "id": "1638", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_e8a948zvt4/dx/master",
+        "tip": {
+          "zh": "跑腿歌里塞进 224 个滑条和 1045 总物量，适合体验一边赶路一边被星星围住。",
+          "en": "A frantic errand song with 224 slides and 1,045 notes. The chart keeps you moving.",
+          "ja": "おつかいの曲にスライド224個、全1045ノーツ。忙しさをそのまま遊べる一本です。"
+        }
+      },
+      { "id": "432", "type": "standard", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_p44a5jr4an/std/master",
+        "tip": {
+          "zh": "隐藏指令配 175 个滑条。初见可以把它当记路线游戏，先看清手该往哪边换。",
+          "en": "A hidden-command song with 175 slides. Treat the first run as route-reading practice.",
+          "ja": "隠しコマンドの曲にスライド175個。初見は左右の交代と軌道を読むゲームとして。"
+        }
+      },
+      { "id": "1692", "type": "dx", "index": 4, "source": "https://dxrating.net/zh-hans/songs/dsng_jxr5d242w7/dx/remaster",
+        "tip": {
+          "zh": "白谱 200 个绝赞再加 133 个触摸。画面越热闹，越值得先认清哪些得认真按。",
+          "en": "Re:MASTER stacks 200 BREAKs and 133 TOUCH notes into the spectacle. Learn which inputs matter most.",
+          "ja": "白譜面にBREAK200個とTOUCH133個。派手さに飲まれず押しどころを見極めましょう。"
+        }
+      },
+      { "id": "816", "type": "standard", "index": 4, "source": "https://dxrating.net/zh-hans/songs/dsng_3ceqfeccrk/std/remaster",
+        "tip": {
+          "zh": "白谱没有 TOUCH，却有 185 个绝赞。想试试标准谱也能多闹腾，就来这张。",
+          "en": "The Standard Re:MASTER has no TOUCH but 185 BREAKs. Old-style inputs can still be chaotic.",
+          "ja": "スタンダード白でTOUCHなし、BREAK185個。旧来の操作だけでも十分にぎやかです。"
+        }
+      },
+      { "id": "1142", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_ygza94ybs9/dx/master",
+        "tip": {
+          "zh": "897 个音符里只有 1 根滑条，却有 248 个 TOUCH。找出那根星星本身就像彩蛋。",
+          "en": "There is one slide and 248 TOUCH notes among 897 notes. Spotting that one slide is half the joke.",
+          "ja": "897ノーツの中にスライドがたった一つ、TOUCHは248個。その一本を探すのも楽しみ。"
+        }
+      },
+      { "id": "1419", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_652tpwyx2f/dx/master",
+        "tip": {
+          "zh": "只有 481 物量的 13+。准备按高物量思路闷头打的人，最好先观察滑条怎么接。",
+          "en": "Just 481 notes for a 13+. Read how the slides connect before treating it like a stamina chart.",
+          "ja": "481ノーツの13+。物量で押し切る前に、スライドのつなぎ方を確認しましょう。"
+        }
+      },
+      { "id": "1340", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_9j25z3t2nn/dx/master",
+        "tip": {
+          "zh": "218 个滑条并且没有 HOLD。进门就准备一直往各个方向划。",
+          "en": "With 218 slides and no HOLD notes, get ready to trace paths in every direction.",
+          "ja": "スライド218個、HOLDなし。いろいろな方向に手を動かす一本です。"
+        }
+      },
+      { "id": "1650", "type": "dx", "index": 3, "source": "https://dxrating.net/zh-hans/songs/dsng_7756ddkbft/dx/master",
+        "tip": {
+          "zh": "早餐说唱配 219 个触摸键。边听词边打，看看自己会不会被人声带跑节奏。",
+          "en": "Breakfast rap with 219 TOUCH notes. Try keeping time while following the voice.",
+          "ja": "朝食ラップにTOUCH219個。声につられず拍を保てるか試しましょう。"
+        }
+      }
+    ]
+  }
+}

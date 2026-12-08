@@ -1,0 +1,167 @@
+import { useMemo, useRef, useState } from "react";
+import { displayTitle, regions, types } from "./catalog";
+import type { ChartEntry, Region } from "./catalog";
+import { locale, localeMeta, t } from "./i18n";
+import { matchScores, sourceLabels } from "./scoreImport";
+import type { ScoreMatch, ScoreSource } from "./scoreImport";
+import type { Collection, ScoreSnapshot } from "./collection";
+import type { useCloudCollection } from "./useCloudCollection";
+
+const labels = { exact: t("精确匹配"), fuzzy: t("待确认"), unmatched: t("未匹配") };
+const batch = 30;
+const maxBytes = 6 * 1024 * 1024;
+
+export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
+  region: Region;
+  entries: ChartEntry[];
+  scores: Collection["scores"];
+  cloud: ReturnType<typeof useCloudCollection>;
+  onImport: (scores: Record<string, ScoreSnapshot>) => void;
+}) {
+  const [source, setSource] = useState<ScoreSource>(region === "cn" ? "lxns" : "generic");
+  const [content, setContent] = useState("");
+  const [matches, setMatches] = useState<ScoreMatch[]>([]);
+  const [approved, setApproved] = useState<Set<number>>(new Set());
+  const [limit, setLimit] = useState(batch);
+  const [feedback, setFeedback] = useState("");
+  const [reading, setReading] = useState(false);
+  const fileVersion = useRef(0);
+  const savedCount = useMemo(() => entries.reduce((count, entry) => count + Number(Boolean(scores[entry.key])), 0), [entries, scores]);
+  let syncStatus = t("成绩保存在此浏览器。登录后可同步。");
+  if (cloud.checkingSession) syncStatus = t("正在检查登录状态…");
+  else if (cloud.sessionUnavailable) syncStatus = t("暂时无法连接云端。");
+  else if (cloud.account) {
+    if (cloud.conflict) syncStatus = t("请在「账号与同步」处理清单冲突。");
+    else if (cloud.error) syncStatus = cloud.error;
+    else syncStatus = t(cloud.pending ? "云端同步中…" : "已与云端同步。");
+  }
+  const counts = { exact: 0, fuzzy: 0, unmatched: 0 };
+  for (const match of matches) counts[match.status] += 1;
+
+  function clearPreview() {
+    setMatches([]);
+    setApproved(new Set());
+    setFeedback("");
+  }
+
+  function cancelFileRead() {
+    fileVersion.current += 1;
+    setReading(false);
+  }
+
+  function updateContent(value: string) {
+    cancelFileRead();
+    setContent(value);
+    clearPreview();
+  }
+
+  async function loadFile(file: File) {
+    const version = ++fileVersion.current;
+    clearPreview();
+    setContent("");
+    if (file.size > maxBytes) {
+      setReading(false);
+      setFeedback(t("成绩文件须小于 6 MB。"));
+      return;
+    }
+    setReading(true);
+    try {
+      const text = await file.text();
+      if (fileVersion.current === version) setContent(text);
+    } catch {
+      if (fileVersion.current === version) setFeedback(t("无法读取成绩文件。"));
+    } finally {
+      if (fileVersion.current === version) setReading(false);
+    }
+  }
+
+  function preview() {
+    clearPreview();
+    try {
+      if (new Blob([content]).size > maxBytes) throw new Error(t("成绩文件须小于 6 MB。"));
+      const result = matchScores(content, source, region, entries);
+      setMatches(result);
+      setLimit(batch);
+      setApproved(new Set(result.flatMap((row, index) => row.status === "exact" ? [index] : [])));
+    } catch (error) {
+      setFeedback((error as Error).message);
+    }
+  }
+
+  function confirm() {
+    if (!matches.length || !approved.size) return;
+    const scores: Record<string, ScoreSnapshot> = {};
+    for (const index of approved) {
+      const { chart, score } = matches[index];
+      if (chart && score && (scores[chart.key]?.achievement ?? -1) < score.achievement) scores[chart.key] = score;
+    }
+    onImport(scores);
+    clearPreview();
+    setFeedback(t("已导入 {count} 张谱面的成绩。", { count: Object.keys(scores).length }));
+  }
+
+  return (
+    <div className="task-panel">
+      <div className="import-overview">
+        <a href={localeMeta[locale].importGuidePath} target="_blank" rel="noopener">{t("落雪成绩导入指南")} <span aria-hidden="true">↗</span></a>
+        <p role="status">{t("当前区服已导入 {count} 张谱面的成绩。", { count: savedCount })} {syncStatus}</p>
+      </div>
+      <div className="task-fields">
+        <label>{t("成绩来源")}
+          <select value={source} onChange={(event) => {
+            setSource(event.target.value as ScoreSource);
+            cancelFileRead();
+            clearPreview();
+          }}>
+            {Object.entries(sourceLabels).filter(([key]) => region === "cn" || key === "generic")
+              .map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
+          </select>
+        </label>
+        <span>{t("匹配{region}曲库", { region: t(regions[region]) })}</span>
+      </div>
+      <label className="task-file">{t("上传 JSON 或 CSV")}
+        <input type="file" accept=".json,.csv,application/json,text/csv" onChange={(event) => {
+          const input = event.currentTarget;
+          const file = input.files?.[0];
+          if (file) void loadFile(file);
+          input.value = "";
+        }} />
+      </label>
+      <label className="task-note">{t("或粘贴成绩")}
+        <textarea rows={5} value={content} onChange={(event) => updateContent(event.target.value)}
+          placeholder="song_id,type,level_index,achievements" />
+      </label>
+      <div className="import-actions">
+        <button className="button" type="button" onClick={preview} disabled={reading || !entries.length || !content.trim()}>{t("预览匹配")}</button>
+        <button className="button primary" type="button" onClick={confirm} disabled={reading || !matches.length || !approved.size}>
+          {matches.length ? t("确认导入 {count} 条", { count: approved.size }) : t("确认导入")}
+        </button>
+      </div>
+      {feedback && <p role="status">{feedback}</p>}
+      {matches.length > 0 && (
+        <>
+          <p className="match-summary">{t("精确 {exact} · 待确认 {fuzzy} · 未匹配 {unmatched}", { exact: counts.exact, fuzzy: counts.fuzzy, unmatched: counts.unmatched })}</p>
+          <div className="match-list">
+            {matches.slice(0, limit).map((match, index) => (
+              <label className="score-row" key={index}>
+                <input type="checkbox" checked={approved.has(index)} disabled={!match.chart} onChange={(event) => {
+                  setApproved((current) => {
+                    const next = new Set(current);
+                    if (event.target.checked) next.add(index); else next.delete(index);
+                    return next;
+                  });
+                }} />
+                <span>
+                  <strong>{match.chart ? displayTitle(match.chart.title) : match.input}</strong>
+                  <small>{match.chart && `${t(types[match.chart.type])} · ${match.chart.difficulty} · ${match.score?.achievement}% · `}{match.reason}</small>
+                </span>
+                <span className="match-status" data-match={match.status}>{labels[match.status]}</span>
+              </label>
+            ))}
+          </div>
+          {limit < matches.length && <button type="button" className="button" onClick={() => setLimit(limit + batch)}>{t("显示更多")}</button>}
+        </>
+      )}
+    </div>
+  );
+}

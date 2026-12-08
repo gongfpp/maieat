@@ -1,0 +1,400 @@
+import { useEffect, useMemo, useState } from "react";
+import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, normalizeQuery, regions, statuses, types } from "./catalog";
+import type { Catalog, ChartEntry, ChartType, Region } from "./catalog";
+import { mergeScores, moveChart, readCollection, removeChart, saveCollection, toggleChart } from "./collection";
+import type { CollectionEntry, ScoreSnapshot } from "./collection";
+import { CollectionDrawer } from "./CollectionDrawer";
+import type { DrawerMode } from "./CollectionDrawer";
+import { Jacket } from "./Jacket";
+import { homeCopy } from "./home-copy";
+import { playlistIds, playlists, playlistTitle } from "./playlists";
+import type { PlaylistId } from "./playlists";
+import { locale, localeMeta, localePath, t } from "./i18n";
+import { localeOrder } from "./locales";
+import { siteName, siteSloganFor } from "./site";
+import { useCloudCollection } from "./useCloudCollection";
+
+const pageSize = 24;
+const allGenres = "*";
+const selectedGenre = "@selected";
+const regionOptions: Region[] = ["cn", "jp"];
+const typeOptions = Object.keys(types) as ChartType[];
+const sourceNames = { cn: "落雪咖啡屋", jp: "DXRating" };
+const number = new Intl.NumberFormat(localeMeta[locale].numberLocale);
+const dateFormat = new Intl.DateTimeFormat(localeMeta[locale].numberLocale, {
+  timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+});
+const playlistOrder = new Map(playlistIds.map((id) => [
+  id, new Map(playlists[id].picks.map((pick, index) => [JSON.stringify([playlists[id].region, pick.id, pick.type, pick.index]), index])),
+]));
+const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", difficulty: "", type: "", levels: [] as string[], includeInactive: false };
+
+function initialFilters(): typeof emptyFilters {
+  const params = new URLSearchParams(location.search);
+  const type = params.get("type");
+  const difficulty = params.get("difficulty");
+  const playlist = playlistIds.find((id) => id === params.get("playlist"));
+  return {
+    ...emptyFilters,
+    playlist: playlist ?? "",
+    song: playlist ? params.get("song") ?? "" : "",
+    query: params.get("q")?.slice(0, 160) ?? "",
+    levels: params.get("level") === "13+" ? ["13+"] : [],
+    type: type === "dx" || type === "standard" ? type : "",
+    difficulty: difficulties.find((value) => value === difficulty) ?? "",
+  };
+}
+
+function ChartCard({ entry, checked, score, onToggle }: {
+  entry: ChartEntry;
+  checked: boolean;
+  score?: ScoreSnapshot;
+  onToggle: () => void;
+}) {
+  const title = displayTitle(entry.title);
+  return (
+    <article className="chart-card" data-difficulty={entry.difficultyIndex ?? "party"} data-selected={checked}
+      onClick={(event) => {
+        if (event.target instanceof Element && !event.target.closest("label, input, button, a")) onToggle();
+      }}>
+      <label className="chart-select">
+        <input type="checkbox" checked={checked} onChange={onToggle}
+          aria-label={t("选择 {title} · {difficulty} · {type}", {
+            title, difficulty: entry.difficulty, type: t(types[entry.type]),
+          })} />
+      </label>
+      <Jacket entry={entry} />
+      <div className="chart-info">
+        <h2 title={title}>{title}</h2>
+        {entry.artist && <p title={entry.artist}>{entry.artist}</p>}
+        <div className="chart-meta">
+          <span className="difficulty">{entry.difficulty}</span>
+          <span className={`chart-type ${entry.type}`}>{t(types[entry.type])}</span>
+          <span className="chart-version" title={entry.version ?? t("版本未知")}>{entry.version ?? t("版本未知")}</span>
+          {entry.status !== "active" && <span className="chart-status">{t(statuses[entry.status])}</span>}
+        </div>
+      </div>
+      <div className="chart-level">
+        <strong title={t("显示等级")}>{entry.level ?? "—"}</strong>
+        <span title={t("谱面定数")}>{entry.constant?.toFixed(1) ?? "—"}</span>
+        {score && <span className="imported-score" title={t("导入的个人达成率")}>{score.achievement.toFixed(2)}%</span>}
+      </div>
+    </article>
+  );
+}
+
+export function App() {
+  const [region, setRegion] = useState<Region>("cn");
+  const [catalogs, setCatalogs] = useState<Partial<Record<Region, Catalog>>>({});
+  const [failedRegion, setFailedRegion] = useState<Region>();
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [genre, setGenre] = useState(allGenres);
+  const [filters, setFilters] = useState(initialFilters);
+  const [page, setPage] = useState(1);
+  const [collection, setCollection] = useState(readCollection);
+  const [storageOk, setStorageOk] = useState(true);
+  const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(
+    () => new URLSearchParams(location.search).get("panel") === "import" ? "import" : null,
+  );
+  const cloud = useCloudCollection(collection, setCollection);
+  const catalog = catalogs[region];
+  const copy = homeCopy(locale);
+
+  useEffect(() => {
+    if (catalog) return;
+    const controller = new AbortController();
+    loadCatalog(region, controller.signal)
+      .then((result) => setCatalogs((loaded) => ({ ...loaded, [region]: result })))
+      .catch(() => { if (!controller.signal.aborted) setFailedRegion(region); });
+    return () => controller.abort();
+  }, [region, catalog, loadAttempt]);
+
+  useEffect(() => { setStorageOk(saveCollection(collection)); }, [collection]);
+
+  const entries = useMemo(() => catalog ? catalogEntries(catalog) : [], [catalog]);
+  const selectedKeys = useMemo(() => new Set(collection.entries.map((entry) => entry.key)), [collection.entries]);
+  const metadata = useMemo(() => {
+    const genreCounts = new Map<string, number>();
+    const typesPresent = new Set<ChartType>();
+    const levels = new Set<string>();
+    let activeCount = 0;
+    for (const entry of entries) {
+      if (entry.status !== "active" && !filters.includeInactive) continue;
+      activeCount += 1;
+      if (entry.genre) genreCounts.set(entry.genre, (genreCounts.get(entry.genre) ?? 0) + 1);
+      typesPresent.add(entry.type);
+      if (entry.level) levels.add(entry.level);
+    }
+    return {
+      genreCounts: [...genreCounts.entries()].sort(([a], [b]) => a.localeCompare(b, "zh-CN")),
+      activeCount,
+      typesPresent,
+      levels: [...levels].sort((a, b) => levelRank(a) - levelRank(b) || a.localeCompare(b)),
+    };
+  }, [entries, filters.includeInactive]);
+
+  const filtered = useMemo(() => {
+    const query = normalizeQuery(filters.query);
+    const order = filters.playlist ? playlistOrder.get(filters.playlist) : undefined;
+    const results = entries.filter((entry) => (
+      (filters.includeInactive || entry.status === "active")
+      && (!order || order.has(entry.key))
+      && (!filters.song || entry.songId === filters.song)
+      && (genre === allGenres || (genre === selectedGenre ? selectedKeys.has(entry.key) : entry.genre === genre))
+      && (!query || entry.searchText.includes(query))
+      && (!filters.version || entry.version === filters.version)
+      && (!filters.difficulty || entry.difficulty === filters.difficulty)
+      && (!filters.type || entry.type === filters.type)
+      && (!filters.levels.length || (entry.level !== null && filters.levels.includes(entry.level)))
+    ));
+    return order ? results.sort((left, right) => order.get(left.key)! - order.get(right.key)!) : results;
+  }, [entries, filters, genre, selectedKeys]);
+
+  const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, lastPage);
+  const start = (currentPage - 1) * pageSize;
+  const listed = filtered.slice(start, start + pageSize);
+  const defaultView = genre === allGenres && !filters.playlist;
+  const heading = genre === allGenres
+    ? filters.playlist ? playlistTitle(filters.playlist, locale) : copy.heading
+    : genre === selectedGenre ? t("已选谱面") : genre;
+  const canReset = genre !== allGenres || filters.includeInactive || filters.query || filters.levels.length
+    || filters.type || filters.difficulty || filters.version || filters.playlist || filters.song;
+  const selectedInRegion = collection.entries.filter((entry) => entry.region === region).length;
+
+  function updateFilters(update: Partial<typeof filters>) {
+    setFilters((current) => ({ ...current, song: "", ...update }));
+    setPage(1);
+  }
+
+  function selectGenre(value: string) {
+    setGenre(value);
+    setPage(1);
+  }
+
+  function selectRegion(value: Region) {
+    if (value === region) return;
+    setRegion(value);
+    setFailedRegion(undefined);
+    setFilters({ ...emptyFilters, query: filters.query });
+    selectGenre(allGenres);
+  }
+
+  function changePage(value: number) {
+    setPage(value);
+    document.querySelector(".results-bar")?.scrollIntoView({ block: "start" });
+  }
+
+  function updateEntry(key: string, update: Partial<Pick<CollectionEntry, "comment" | "tags">>) {
+    setCollection((current) => ({
+      ...current,
+      entries: current.entries.map((entry) => entry.key === key ? { ...entry, ...update } : entry),
+    }));
+  }
+
+  return (
+    <>
+      <header className="top-bar">
+        <div className="top-inner">
+          <div className="brand">
+            <img src={`${import.meta.env.BASE_URL}icon.png`} width="38" height="38" alt="maieat" />
+            <span className="brand-copy">{siteName}<span className="brand-slogan">{siteSloganFor(locale)}</span></span>
+          </div>
+          <div className="top-actions">
+            <div className="region-tabs" aria-label={t("区服")}>
+              {regionOptions.map((value) => (
+                <button key={value} type="button" aria-pressed={region === value} onClick={() => selectRegion(value)}>
+                  {t(regions[value])}
+                </button>
+              ))}
+            </div>
+            <nav className="language-switch" aria-label={t("语言")}>
+              {localeOrder.map((code) => (
+                <a key={code} href={localePath(code)} aria-current={locale === code ? "page" : undefined}
+                  hrefLang={localeMeta[code].htmlLang}>{localeMeta[code].label}</a>
+              ))}
+            </nav>
+            <a className="button header-utility" href={copy.lookup.href} title={copy.lookup.label}>{copy.lookup.label}</a>
+            <button className="button header-utility" type="button" onClick={() => setDrawerMode("import")}>{t("导入成绩")}</button>
+            <button className="button header-utility" type="button" onClick={() => setDrawerMode("account")}>
+              {cloud.account ? t("云端同步") : t("账号")}
+            </button>
+          </div>
+        </div>
+      </header>
+      <div className="layout">
+        <aside className="sidebar">
+          <nav aria-label={t("曲库分类")}>
+            <h2>{t("曲库分类")}</h2>
+            <button type="button" className="nav-link all-genres" aria-current={genre === allGenres ? "page" : undefined}
+              onClick={() => selectGenre(allGenres)}>{t("全部谱面")} <small>{number.format(metadata.activeCount)}</small></button>
+            {metadata.genreCounts.map(([value, count]) => (
+              <button key={value} type="button" className="nav-link" aria-current={genre === value ? "page" : undefined}
+                onClick={() => selectGenre(value)}>{value}<small>{number.format(count)}</small></button>
+            ))}
+            <button type="button" className="nav-link selected-genre" aria-current={genre === selectedGenre ? "page" : undefined}
+              onClick={() => selectGenre(selectedGenre)}>{t("已选谱面")} <small>{selectedInRegion}</small></button>
+          </nav>
+          {catalog && (
+            <div className="source">
+              <span>{t("曲库来源")}</span>
+              <a href={catalog.sources.catalog.url} target="_blank" rel="noreferrer">{sourceNames[region]}</a>
+              <span>{catalog.dataVersion} · {dateFormat.format(new Date(catalog.sources.catalog.fetchedAt))}</span>
+            </div>
+          )}
+        </aside>
+        <main className="content">
+          <div className="page-heading">
+            <div>
+              <span className="region-label">{t("{region}曲库", { region: t(regions[region]) })}</span>
+              <h1>{heading}</h1>
+              {defaultView && <>
+                <p className="home-summary">{copy.summary}</p>
+                <nav className="home-links" aria-label={t("选谱与导入指南")}>
+                  {copy.guides.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}
+                </nav>
+              </>}
+            </div>
+            <label className="mobile-genre">
+              <span className="sr-only">{t("曲库分类")}</span>
+              <select value={genre} onChange={(event) => selectGenre(event.target.value)}>
+                <option value={allGenres}>{t("全部谱面")}</option>
+                {metadata.genreCounts.map(([value]) => <option key={value} value={value}>{value}</option>)}
+                <option value={selectedGenre}>{t("已选谱面")}</option>
+              </select>
+            </label>
+          </div>
+
+          {catalog ? (
+            <>
+              <section className="filters" aria-label={t("筛选谱面")}>
+                <div className="filter-controls">
+                  <label className="search-field">
+                    <span className="sr-only">{t("搜索曲名、艺术家或别名")}</span>
+                    <input type="search" placeholder={t("搜索曲名、艺术家或别名")} value={filters.query}
+                      onChange={(event) => updateFilters({ query: event.target.value })} />
+                  </label>
+                  <select aria-label={t("版本")} value={filters.version}
+                    onChange={(event) => updateFilters({ version: event.target.value })}>
+                    <option value="">{t("全部版本")}</option>
+                    {[...catalog.versions].reverse().map((version) => <option key={version}>{version}</option>)}
+                  </select>
+                  <select aria-label={t("谱面类型")} value={filters.type}
+                    onChange={(event) => updateFilters({ type: event.target.value })}>
+                    <option value="">{t("全部类型")}</option>
+                    {typeOptions.filter((type) => metadata.typesPresent.has(type)).map((type) => (
+                      <option key={type} value={type}>{t(types[type])}</option>
+                    ))}
+                  </select>
+                  <select aria-label={t("难度")} value={filters.difficulty}
+                    onChange={(event) => updateFilters({ difficulty: event.target.value })}>
+                    <option value="">{t("全部难度")}</option>
+                    {difficulties.map((difficulty) => <option key={difficulty}>{difficulty}</option>)}
+                  </select>
+                </div>
+                <div className="levels">
+                  <span>{t("等级")}</span>
+                  <div className="level-options" aria-label={t("等级多选")}>
+                    {metadata.levels.map((level) => {
+                      const selected = filters.levels.includes(level);
+                      return (
+                        <button key={level} type="button" className="level-button" aria-pressed={selected}
+                          onClick={() => updateFilters({
+                            levels: selected ? filters.levels.filter((value) => value !== level) : [...filters.levels, level],
+                          })}>{level}</button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="filter-bottom">
+                  <label className="status-filter">
+                    <input type="checkbox" checked={filters.includeInactive}
+                      onChange={(event) => updateFilters({ includeInactive: event.target.checked })} />
+                    {t("显示历史、下架、停用与未配信谱面")}
+                  </label>
+                  {canReset ? (
+                    <button type="button" className="text-button" onClick={() => {
+                      updateFilters(emptyFilters);
+                      selectGenre(allGenres);
+                    }}>{t("清空筛选")}</button>
+                  ) : null}
+                </div>
+              </section>
+              <div className="results-bar">
+                <p aria-live="polite">
+                  {t("共 {count} 张谱面", { count: number.format(filtered.length) })}
+                  <strong className="sr-only">{number.format(filtered.length)}</strong>
+                </p>
+                <span>{t(filters.playlist ? "歌单顺序" : "等级 ↓ · 定数 ↓ · 曲名")}</span>
+              </div>
+              {listed.length ? (
+                <div className="chart-grid">
+                  {listed.map((entry) => <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} score={collection.scores[entry.key]}
+                    onToggle={() => setCollection((current) => toggleChart(current, entry))} />)}
+                </div>
+              ) : <p className="notice">{t("没有符合条件的谱面。")}</p>}
+              {lastPage > 1 && (
+                <nav className="pagination" aria-label={t("结果分页")}>
+                  <button type="button" className="button" disabled={currentPage === 1}
+                    onClick={() => changePage(currentPage - 1)}>{t("上一页")}</button>
+                  <span>{currentPage} / {lastPage}</span>
+                  <button type="button" className="button" disabled={currentPage === lastPage}
+                    onClick={() => changePage(currentPage + 1)}>{t("下一页")}</button>
+                </nav>
+              )}
+            </>
+          ) : failedRegion === region ? (
+            <div className="notice" role="alert">
+              <p>{t("曲库加载失败。")}</p>
+              <button type="button" className="button" onClick={() => {
+                setFailedRegion(undefined);
+                setLoadAttempt((value) => value + 1);
+              }}>{t("重新加载")}</button>
+            </div>
+          ) : <p className="notice" role="status">{t("正在加载{region}曲库…", { region: t(regions[region]) })}</p>}
+          {defaultView && !canReset && <section className="home-resources" aria-labelledby="home-resources-title">
+            <h2 id="home-resources-title">{copy.resources.heading}</h2>
+            <div className="home-resource-grid">
+              {copy.resources.items.map(({ title, text, href, label }) => <section key={href}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <a href={href}>{label}</a>
+              </section>)}
+            </div>
+          </section>}
+        </main>
+      </div>
+      <section className="collection-bar" aria-label={t("我的推荐清单")}>
+        <div className="collection-bar-inner">
+          <div>
+            <div className="collection-summary">{t("我的推荐清单")} <strong aria-live="polite">{collection.entries.length}</strong></div>
+            <div className="save-status">{storageOk ? t("已保存在此浏览器") : t("无法本地保存，请导出清单")}</div>
+          </div>
+          <div className="collection-preview" aria-hidden="true">
+            {collection.entries.slice(0, 3).map((entry) => (
+              <span key={entry.key} title={displayTitle(entry.title)}>{displayTitle(entry.title)} · {entry.difficulty}</span>
+            ))}
+          </div>
+          <button className="button primary" type="button" onClick={() => setDrawerMode("entries")}>{t("编辑清单")} <span aria-hidden="true">↗</span></button>
+        </div>
+      </section>
+      {drawerMode && (
+        <CollectionDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
+          cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
+          onImport={(scores) => setCollection((current) => {
+            const combined = mergeScores(current.scores, scores);
+            return combined === current.scores ? current : { ...current, scores: combined };
+          })}
+          onRemove={(key) => setCollection((current) => removeChart(current, key))}
+          onRemoveTag={(tag) => setCollection((current) => {
+            if (!current.entries.some((entry) => entry.tags.includes(tag))) return current;
+            const entries = current.entries.map((entry) => entry.tags.includes(tag)
+              ? { ...entry, tags: entry.tags.filter((value) => value !== tag) }
+              : entry);
+            return { ...current, entries };
+          })}
+          onMove={(source, target) => setCollection((current) => moveChart(current, source, target))} />
+      )}
+    </>
+  );
+}

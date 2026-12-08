@@ -1,0 +1,98 @@
+import { useEffect, useMemo, useState } from "react";
+import { regions } from "./catalog";
+import type { Region } from "./catalog";
+import { downloadFile } from "./collection";
+import type { CollectionEntry } from "./collection";
+import { t } from "./i18n";
+import { createPoster } from "./poster";
+import type { PosterImage } from "./poster";
+import { siteName } from "./site";
+
+interface Preview extends PosterImage { url: string }
+
+export function PosterPanel({ entries, preferredRegion }: { entries: CollectionEntry[]; preferredRegion: Region }) {
+  const groups = useMemo(() => (["cn", "jp"] as const).flatMap((region) => {
+    const group = entries.filter((entry) => entry.region === region);
+    return group.length ? [{ region, entries: group }] : [];
+  }), [entries]);
+  const [active, setActive] = useState<Region>(preferredRegion);
+  const [previews, setPreviews] = useState<Partial<Record<Region, Preview>>>({});
+  const [failed, setFailed] = useState<Region[]>([]);
+  const [previewHidden, setPreviewHidden] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const region = groups.some((group) => group.region === active) ? active : groups[0]?.region;
+  const poster = region && previews[region];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const urls: string[] = [];
+    setPreviews({});
+    setFailed([]);
+    setPreviewHidden(false);
+    for (const group of groups) {
+      void createPoster(group.region, group.entries, controller.signal).then((poster) => {
+        if (controller.signal.aborted) return;
+        const url = URL.createObjectURL(poster.file);
+        urls.push(url);
+        setPreviews((current) => ({ ...current, [poster.region]: { ...poster, url } }));
+      }).catch(() => {
+        if (!controller.signal.aborted) setFailed((current) => [...current, group.region]);
+      });
+    }
+    return () => { controller.abort(); urls.forEach(URL.revokeObjectURL); };
+  }, [groups]);
+
+  async function share() {
+    if (!poster || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const files = [poster.file];
+      if (navigator.share && navigator.canShare?.({ files })) {
+        try {
+          await navigator.share({ title: `${siteName} ${t("谱面推荐")}`, files });
+          return;
+        } catch (error) {
+          if ((error as Error).name === "AbortError") return;
+        }
+      }
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": poster.file })]);
+          setNotice(t("图片已复制，粘贴到聊天窗口即可发送。"));
+          return;
+        } catch {
+          // Some browsers restrict image clipboard writes even when the API exists.
+        }
+      }
+      downloadFile(poster.file, poster.file.name);
+      setNotice(t("已下载 PNG，可将图片发给朋友。"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="task-panel poster-panel">
+      {groups.length > 1 && <div className="task-actions" aria-label={t("区服")}>
+        {groups.map((group) => <button type="button" className="button poster-region" key={group.region}
+          aria-pressed={region === group.region} onClick={() => {
+            setActive(group.region); setNotice(""); setPreviewHidden(false);
+          }}>{t(regions[group.region])}</button>)}
+      </div>}
+      <div className="task-actions">
+        <button type="button" className="button primary" disabled={!poster}
+          onClick={() => { if (poster) downloadFile(poster.file, poster.file.name); }}>{t("下载图片")}</button>
+        <button type="button" className="button" disabled={!poster || busy} onClick={() => void share()}>{t("分享图片")}</button>
+      </div>
+      {(!poster || notice) && <p role="status">{notice || (region && failed.includes(region) ? t("图片生成失败，请返回清单后重试。") : t("正在生成推荐图…"))}</p>}
+      {poster && (previewHidden
+        ? <p role="status">{t("这张长图可下载后查看原图。")}</p>
+        : <a className="poster-original" href={poster.url} target="_blank" rel="noreferrer" aria-label={t("查看推荐图原图")}>
+          <img key={poster.url} src={poster.url} alt={t("推荐清单导出预览")} className="poster-preview"
+            width={poster.width} height={poster.height} onError={() => setPreviewHidden(true)} />
+        </a>)}
+    </div>
+  );
+}
