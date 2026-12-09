@@ -3,7 +3,7 @@
 生产业务数据存于 Gmail 账号的 Cloudflare D1 `maipick`。新 Pages 项目为 `maipick-gongfpp`，通过私有 Worker `maipick-api` 处理同源 `/api/*`。EdgeOne 的同源 API 直接转到新 Pages，浏览器在各入口使用各自的登录 Cookie。
 两站的边缘函数直接处理没有会话 Cookie 的 `GET /api/account`。QQ 账号的旧 Pages 项目保留站点与分享入口，其 API 通过腾讯云 Caddy 兼容路由转到 Gmail 新站。
 
-maieat 的搜索规范地址为 [maieat.gongfpp.com](https://maieat.gongfpp.com/)。两个对外域名的发布入口为 `maieat.gongfpp.com` → Cloudflare Pages 项目 `maipick-gongfpp`，`maieat.gongfpp.icu` → EdgeOne Pages 项目 `maipick`。`.icu` 在迁移期保留访问，但 canonical、站点地图和分享地址统一指向 `.com`。域名切换的实际状态见 [当前状态](../docs/STATUS.md)。旧分享域名和原 Pages 地址继续提供历史链接访问。
+maieat 的唯一正式生产域名为 [maieat.gongfpp.com](https://maieat.gongfpp.com/)，对应 Cloudflare Pages 项目 `maipick-gongfpp`（原 `.icu` 入口已停止维护与使用，不再作为发布目标）。域名切换的历史记录见 [当前状态](../docs/STATUS.md)。
 
 ## 腾讯云旧服务与兼容路由
 
@@ -44,7 +44,7 @@ EdgeOne 的边缘函数入站请求有 1 MB 平台上限。超大清单可以通
 
 ## 正式域名
 
-`maieat.gongfpp.com` 在 Cloudflare Pages 项目内绑定，并由 `gongfpp.com` 的 DNS 账户创建 `maieat` CNAME，目标为 `maipick-gongfpp.pages.dev`。当 DNS 区域与 Pages 在不同的 Cloudflare 账户中，先以 DNS only 方式验证。Cloudflare Pages 上的 ICU 绑定可在迁移期间保留作回退。EdgeOne Pages 的 ICU 地址使用平台分配的 CNAME，先通过域名验证签发证书，可在原站发布临时验证文件以提前完成，再替换 DNSPod 里现有的 `maieat` CNAME。前端规范地址和 Worker 的 `SHARE_ORIGIN` 使用 `.com`。`.icu` 继续提供旧入口，页面 canonical 指向 `.com`。 [Cloudflare Pages 自定义域名](https://developers.cloudflare.com/pages/configuration/custom-domains/) · [EdgeOne 自定义域名](https://makers.edgeone.link/document/custom-domain)
+`maieat.gongfpp.com` 在 Cloudflare Pages 项目内绑定，并由 `gongfpp.com` 的 DNS 账户创建 `maieat` CNAME，目标为 `maipick-gongfpp.pages.dev`。当 DNS 区域与 Pages 在不同的 Cloudflare 账户中，先以 DNS only 方式验证。`www.maieat.gongfpp.com` 通过 Workers 自定义域 `maieat-www-redirect` 提供 301 跳转至 apex。前端规范地址和 Worker 的 `SHARE_ORIGIN` 统一使用 `https://maieat.gongfpp.com`（原 `.icu` 入口已下线停用）。 [Cloudflare Pages 自定义域名](https://developers.cloudflare.com/pages/configuration/custom-domains/)
 
 前端构建默认使用正式域名，图片水印、分享页首页入口、canonical 和站点地图都使用同一地址。其他环境可以用 `VITE_PUBLIC_SITE_URL` 指定自己的 HTTPS 地址。
 

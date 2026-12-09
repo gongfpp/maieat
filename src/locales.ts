@@ -42,7 +42,8 @@ export const homeCopies: Record<Locale, {
   description?: string;
   guides: readonly { href: string; label: string }[];
   lookup: { href: string; label: string };
-  resources: { heading: string; items: readonly { title: string; text: string; href: string; label: string }[] };
+  resources: { heading: string; items: readonly { title: string; text: string; href: string; label: string; external?: boolean }[] };
+  faq: { heading: string; items: readonly { q: string; a: string }[] };
 }> = {
   zh: {
     heading: "制作你的舞萌 DX 吃分清单与推荐图",
@@ -58,7 +59,33 @@ export const homeCopies: Record<Locale, {
       items: [
         { title: "13+ 从哪张开始", text: "先从自己擅长的配置选两三张。擅长点按，可以试 TwisteD! XD；更熟悉滑条，就从 Altale 找出手时机。卡片上可以核对显示等级和定数，把试打稳定的谱面先加进吃分清单。", href: "/guides/13-plus/", label: "看 13+ 选谱依据" },
         { title: "按配置挑一组练", text: "星星B练慢星和一笔画，喝完魔爪练物量和后半首准度。有特点的雷谱收录转生苹果、南十字等有趣的配置。", href: "/guides/star-slides/", label: "打开星星练习歌单" },
-        { title: "确认导入成功", text: "从落雪导出国服成绩 CSV。预览时先核对区服、谱面类型和难度，确认后曲库会显示个人达成率。登录后，等导入侧栏显示「已与云端同步」再换设备。游客成绩保存在当前浏览器，清理浏览器数据前可先登录同步。", href: "/guides/lxns-import/", label: "看落雪导入步骤" },
+        { title: "确认导入成功", text: "从落雪导出国服成绩 CSV。预览时先核对区服、谱面类型和难度，确认后曲库会显示个人达成率，并解锁按个人成绩降序排序。登录后，等导入侧栏显示「已与云端同步」再换设备。", href: "/guides/lxns-import/", label: "看落雪导入步骤" },
+        { title: "1PC · 舞萌 DX 模拟出勤与 B50 图鉴", text: "姊妹项目 1PC（1pc.gongfpp.com）收录国服 1,359 首真实曲目与 5,619 张谱面定数，支持实时五类音符判定与真机结算模拟、生涯框色进阶、名牌板收集与 B50 查分图导出。", href: "https://1pc.gongfpp.com/", label: "前往 1PC 体验 ↗", external: true },
+      ],
+    },
+    faq: {
+      heading: "常见问题与使用说明",
+      items: [
+        {
+          q: "maieat 是用来做什么的？和直接看吃分攻略有什么不同？",
+          a: "maieat 是为舞萌 DX 玩家设计的个人吃分清单与推荐图制作工具，而不是固定的榜单或查分器。你可以按国服或日服曲库筛选等级、定数、版本与难度，自由勾选喜欢的谱面，写下自己的推荐理由和自定义短标签，一键排版导出 PNG 推荐长图或生成可撤销的只读分享链接发给朋友。",
+        },
+        {
+          q: "导入落雪或水鱼成绩后有什么用？支持按个人成绩排序吗？",
+          a: "导入成绩后，曲库卡片右下角和清单编辑条目会显示你的个人达成率，并在排序下拉框中自动解锁「个人成绩（达成率）从高到低」与「从低到高」，方便快速找出自己已经打稳或接近鸟加的吃分谱面。成绩数据仅作选谱对照，不会覆盖你写好的推荐理由、标签和手动排序，也不会出现在导出的 PNG 推荐图或公开分享链接里。",
+        },
+        {
+          q: "导出的 PNG 推荐图标题可以修改吗？",
+          a: "可以。打开「生成推荐图」面板后，顶部提供可编辑的「推荐图标题」输入框：未登录时默认为「推荐你吃这些歌！」，登录账号后若未自定义标题，会自动默认显示「账号名 推荐你吃这些歌！」，你也可以随时改成任意主题标题或一键恢复默认。",
+        },
+        {
+          q: "必须注册登录才能使用吗？游客数据会存在哪里？",
+          a: "不需要。游客模式即可直接使用全部选谱、评分、排序、生成推荐图、导出 JSON 和发布只读链接功能，清单和已导入成绩默认保存在当前浏览器本地。如果你希望在手机、平板与电脑之间同步同一份清单、推荐评语、自定义标签和成绩，或者跨设备管理分享链接，再注册或登录账号即可。",
+        },
+        {
+          q: "为什么曲库把国服和日服分开？如何查询国际服、美服或已下架曲目？",
+          a: "不同区服的谱面收录范围、版本进度、下架状态以及部分谱面定数存在差异，maieat 严格按区服与谱面唯一键区分国服和日服数据，确保显示等级（如 13+）与内部定数（如 13.7）准确对应。若需要同时对比国服、日服、国际服和美服的收录情况或用社区别名搜歌，请点击顶部「全服查曲」。",
+        },
       ],
     },
   },
@@ -73,9 +100,35 @@ export const homeCopies: Record<Locale, {
     resources: {
       heading: "Chart picks and score guides",
       items: [
-        { title: "Where to start with 13+", text: "Pick two or three charts that match your strengths. Try TwisteD! XD for fast taps or Altale for slide timing, then compare the displayed level and chart constant.", href: "/en/guides/13-plus/", label: "See how we picked the charts" },
-        { title: "Find a chart for your play style", text: "Practise slow slides and chains, build stamina with dense taps, or try the unusual charts for something different.", href: "/en/guides/star-slides/", label: "Open the slide playlist" },
-        { title: "Check that scores were saved", text: "Export a Mainland China score CSV from LXNS and check the region, chart type and difficulty on the preview screen. When signed in, wait for the import panel to report that syncing finished before switching devices. Guest scores stay in the current browser.", href: "/en/guides/lxns-import/", label: "Follow the LXNS import steps" },
+        { title: "Where to start with 13+", text: "Pick two or three charts that match your strengths. Try TwisteD! XD for fast taps or Altale for slide timing, then compare the displayed level and chart constant before adding reliable charts to your list.", href: "/en/guides/13-plus/", label: "See how we picked the charts" },
+        { title: "Find a chart for your play style", text: "Practise slow slides and chains, build stamina with dense taps, or try the unusual charts for something different. Use each curated list as inspiration when building your own recommendation poster.", href: "/en/guides/star-slides/", label: "Open the slide playlist" },
+        { title: "Check that scores were saved", text: "Export a Mainland China score CSV from LXNS and check the region, chart type and difficulty on the preview screen. Once confirmed, personal achievement rates appear on cards and unlock personal score sorting. When signed in, wait for cloud sync before switching devices.", href: "/en/guides/lxns-import/", label: "Follow the LXNS import steps" },
+        { title: "1PC · maimai DX Arcade Simulator & B50", text: "Visit our sister project 1PC (1pc.gongfpp.com): an arcade session gacha simulator covering 1,359 Mainland China songs and 5,619 chart constants with realistic 101% judgment simulation, career progression, nameplate collection, and B50 card export.", href: "https://1pc.gongfpp.com/", label: "Try 1PC Simulator ↗", external: true },
+      ],
+    },
+    faq: {
+      heading: "Frequently asked questions",
+      items: [
+        {
+          q: "What is maieat used for, and how is it different from a static tier list?",
+          a: "maieat is an interactive tool for building your own maimai DX score-farming chart list and exporting a clean recommendation poster for friends—not a fixed community ranking or score tracker. You can switch between the Mainland China and Japan catalogs, filter by genre, version, chart type, difficulty, and multiple display levels, check individual charts into your list, write short comments and up to four custom tags per chart, and export a high-resolution PNG poster or revocable read-only share link.",
+        },
+        {
+          q: "What happens when I import scores from LXNS or Diving-Fish, and can I sort by personal score?",
+          a: "After importing a JSON or CSV score export from LXNS, Diving-Fish, or a generic chart table, matched cards in the catalog display your personal achievement percentage in the bottom-right corner and unlock two extra sorting options in the results bar: personal achievement high-to-low and low-to-high. Imported scores are strictly for your own reference when picking charts—they never overwrite your written comments, custom tags, or manual list order, and personal scores are never included in exported PNG posters or public read-only links.",
+        },
+        {
+          q: "Can I customize the title printed on the exported PNG poster?",
+          a: "Yes. Inside the Create image drawer, you will find an editable Poster title field above the download and share buttons. When signed out, it defaults to \"Recommended charts for you!\" (and in Chinese defaults to \"推荐你吃这些歌！\"). Once you sign in with an account, the default automatically updates to include your username unless you have entered a custom title. You can change the heading at any time or reset it back to the default with one click.",
+        },
+        {
+          q: "Do I need an account to create lists, export posters, or share links?",
+          a: "No account is required. Guest mode lets you filter charts, sort the catalog, import scores into your browser, edit comments and tags, export PNG posters or JSON backups, and even create and revoke read-only share links. Everything is stored locally in your current browser. Creating an optional account is useful if you want cross-device cloud sync for your chart list, notes, custom tags, and imported scores, or if you want to manage published share links from another device.",
+        },
+        {
+          q: "Why are Mainland China and Japan catalogs separated, and how do I check International or US availability?",
+          a: "Different arcade regions have different song availability, version schedules, chart removals, and occasional chart constant updates. maieat separates Mainland China and Japan catalogs using region-aware chart keys so display levels (such as 13+) and internal chart constants (such as 13.7) stay accurate without cross-region mix-ups. To compare availability across Mainland China, Japan, International, and US servers—or search by Japanese, English, Chinese titles, and community aliases—use the All-region lookup page linked in the top bar.",
+        },
       ],
     },
   },
@@ -92,7 +145,33 @@ export const homeCopies: Record<Locale, {
       items: [
         { title: "13+ の選び方", text: "まず得意な配置で2〜3譜面を選びます。高速タップなら TwisteD! XD、スライドの始動なら Altale。レベルと譜面定数はカードで確認できます。", href: "/ja/guides/13-plus/", label: "13+ の選定理由を見る" },
         { title: "配置を絞って練習する", text: "低速スライドや一筆書きなら星スライド、密集タップなら体力リスト。いつもと違う譜面を遊びたいならクセの強い譜面へ。", href: "/ja/guides/star-slides/", label: "星スライドのリストを開く" },
-        { title: "取り込み後の確認", text: "LXNSから中国版のCSVを出力し、プレビューで対象地域、譜面タイプ、難易度を確認します。端末を変える前に取り込み画面で同期の完了を確認します。ゲストのスコアは現在のブラウザーに保存されます。", href: "/ja/guides/lxns-import/", label: "LXNS の取り込み手順を見る" },
+        { title: "取り込み後の確認", text: "LXNSから中国版のCSVを出力し、プレビューで対象地域、譜面タイプ、難易度を確認します。確定すると達成率がカードに表示され、達成率順の並び替えも使えます。", href: "/ja/guides/lxns-import/", label: "LXNS の取り込み手順を見る" },
+        { title: "1PC · maimai DX 模擬プレイ＆B50 図鑑", text: "姉妹プロジェクト 1PC（1pc.gongfpp.com）は中国版 1,359 曲・5,619 譜面の定数を収録した模擬ゲーセン出勤ガチャ＆リアルタイム判定シミュレーターです。段位進行・ネームプレート収集・B50 画像出力にも対応しています。", href: "https://1pc.gongfpp.com/", label: "1PC へ移動 ↗", external: true },
+      ],
+    },
+    faq: {
+      heading: "よくある質問と使い方",
+      items: [
+        {
+          q: "maieat はどんなサイトですか？一般的な稼ぎ譜面まとめとはどう違いますか？",
+          a: "maieat は maimai DX プレイヤーが自分だけのおすすめ譜面リストや稼ぎ譜面紹介画像を作成するためのツールです。中国版・日本版の曲庫をレベル・定数・バージョン・難易度で絞り込み、好きな譜面をチェックしてコメントとカスタムタグ（各譜面最大4つ）を付け、PNG のおすすめ一覧画像や取り消し可能な共有リンクをそのまま作成できます。",
+        },
+        {
+          q: "スコアを取り込むと何ができますか？達成率順の並び替えに対応していますか？",
+          a: "LXNS や Diving-Fish、汎用表の JSON／CSV からスコアを取り込むと、一致した譜面カードの右下に個人達成率が表示され、結果バーの並び替えに「個人達成率 高い順」「個人達成率 低い順」が追加されます。取り込んだスコアは選曲時の参考専用であり、記入したおすすめ理由・タグ・手動並び順を上書きせず、PNG 画像や公開共有ページにも表示されません。",
+        },
+        {
+          q: "出力する PNG おすすめ画像のタイトルは変更できますか？",
+          a: "はい。「画像を作成」パネル上部の「おすすめ画像タイトル」入力欄から自由に編集できます。未ログイン時は初期タイトルが「おすすめの譜面リスト！」となり、アカウントにログインするとユーザー名入りの「{ユーザー名} のおすすめ譜面！」が初期値になります。ワンクリックで初期値に戻すことも可能です。",
+        },
+        {
+          q: "アカウント登録なしでも使えますか？データは保存されますか？",
+          a: "登録不要です。ゲストモードのまま譜面の選択、並び替え、コメントやタグの編集、PNG 画像の出力、JSON 書き出し、読み取り専用リンクの発行まで全機能を利用でき、データは現在のブラウザーに自動保存されます。スマホと PC 間でリストや取り込んだスコアを同期したい場合のみ、アカウントを作成してクラウド同期をご利用ください。",
+        },
+        {
+          q: "なぜ中国版と日本版の曲庫が分かれているのですか？国際版・米国版や削除曲はどう調べますか？",
+          a: "地域ごとに収録楽曲、アップデート時期、削除曲、一部の譜面定数が異なるため、maieat ではサーバー・楽曲 ID・譜面タイプ・難易度の組み合わせでデータを厳密に分離管理しています。中国版・日本版・国際版・米国版の全サーバー横断検索や、日本語・英語・中国語・コミュニティ通称での検索は上部の「全サーバー楽曲検索」から行えます。",
+        },
       ],
     },
   },
@@ -316,6 +395,7 @@ const en: Record<string, string> = {
   "云端同步范围：推荐清单、排序、推荐理由、标签及已导入的个人成绩都会自动同步，换设备登录即可继续编辑。": "Synced items: your chart list, order, notes, tags, and imported achievement scores sync automatically across devices.",
   "导入成绩有什么用？会看到什么？": "Why import scores? What will you see?",
   "曲库与清单对照达成率：导入后，匹配到的谱面卡片右下角和清单条目会显示个人达成率，方便挑出打得稳的吃分曲。": "See achievements on charts: matched catalog cards and list entries display your personal achievement rate so you can spot reliable score-farming charts.",
+  "曲库与清单对照达成率：导入后，匹配到的谱面卡片右下角和清单条目会显示个人达成率，并解锁按个人成绩（达成率）降序/升序排列曲库，方便挑出打得稳的吃分曲。": "See & sort by achievements: matched cards and list entries display your personal achievement rate and unlock sorting the catalog by personal score high-to-low or low-to-high.",
   "不覆盖推荐评价：导入仅用于选谱参考，你写好的推荐理由、标签和排序都会原样保留。": "Keeps your notes intact: scores are only for reference and never overwrite your comments, tags, or ordering.",
   "仅自己可见：个人达成率不会出现在导出的 PNG 推荐图或公开分享链接里。": "Private to you: personal scores never appear in exported PNG posters or public share links.",
   "推荐图成品示例": "Sample recommendation poster",
@@ -348,6 +428,20 @@ const en: Record<string, string> = {
   "已复制反馈内容，可直接发送给作者。": "Feedback copied. You can send it directly to the author.",
   "复制失败，请手动选中下方内容或前往 GitHub 提交。": "Copy failed. Please copy the text manually or submit on GitHub.",
   "已打开 GitHub 提交页；如未登录 GitHub，也可复制反馈内容发给作者。": "Opened GitHub issue page. If you don't have a GitHub account, you can copy the feedback instead.",
+  "排序": "Sort",
+  "排序方式": "Sort charts",
+  "等级 / 定数从高到低": "Level / constant: high to low",
+  "等级 / 定数从低到高": "Level / constant: low to high",
+  "个人成绩（达成率）从高到低": "Personal score: high to low",
+  "个人成绩（达成率）从低到高": "Personal score: low to high",
+  "版本从新到旧": "Version: newest first",
+  "曲名 A → Z": "Title: A → Z",
+  "推荐图标题": "Poster title",
+  "恢复默认": "Reset",
+  "推荐你吃这些歌！": "Recommended charts for you!",
+  "{name} 推荐你吃这些歌！": "{name} recommends these charts!",
+  "姊妹项目": "Sister project",
+  "1PC · 模拟出勤抽卡与 B50": "1PC · Arcade Sim & B50",
 };
 
 const ja: Record<string, string> = {
@@ -568,6 +662,7 @@ const ja: Record<string, string> = {
   "云端同步范围：推荐清单、排序、推荐理由、标签及已导入的个人成绩都会自动同步，换设备登录即可继续编辑。": "同期対象：おすすめリスト・並び順・コメント・タグ・取り込んだ達成率が自動でクラウド同期されます。",
   "导入成绩有什么用？会看到什么？": "スコア取り込みでできること・表示される内容",
   "曲库与清单对照达成率：导入后，匹配到的谱面卡片右下角和清单条目会显示个人达成率，方便挑出打得稳的吃分曲。": "カードとリストに達成率を表示：照合された譜面カードの右下とリスト項目に自分の達成率が表示され、安定した稼ぎ譜面を選びやすくなります。",
+  "曲库与清单对照达成率：导入后，匹配到的谱面卡片右下角和清单条目会显示个人达成率，并解锁按个人成绩（达成率）降序/升序排列曲库，方便挑出打得稳的吃分曲。": "達成率の表示と並び替え：一致した譜面カードの右下とリストに自分の達成率が表示され、個人成績（達成率）の降順・昇順ソートも使えるようになります。",
   "不覆盖推荐评价：导入仅用于选谱参考，你写好的推荐理由、标签和排序都会原样保留。": "コメントは上書きされません：スコアは選曲の参考用で、記入したコメント・タグ・並び順はそのまま残ります。",
   "仅自己可见：个人达成率不会出现在导出的 PNG 推荐图或公开分享链接里。": "自分のみ閲覧可能：個人達成率は書き出した PNG 画像や公開共有リンクには含まれません。",
   "推荐图成品示例": "おすすめ画像の完成サンプル",
@@ -600,6 +695,20 @@ const ja: Record<string, string> = {
   "已复制反馈内容，可直接发送给作者。": "フィードバック内容をコピーしました。作者へそのまま送信できます。",
   "复制失败，请手动选中下方内容或前往 GitHub 提交。": "コピーに失敗しました。手動でコピーするか GitHub から送信してください。",
   "已打开 GitHub 提交页；如未登录 GitHub，也可复制反馈内容发给作者。": "GitHub の投稿ページを開きました。アカウントがない場合は内容をコピーしてお送りください。",
+  "排序": "並び替え",
+  "排序方式": "曲の並び替え",
+  "等级 / 定数从高到低": "レベル・定数 高い順",
+  "等级 / 定数从低到高": "レベル・定数 低い順",
+  "个人成绩（达成率）从高到低": "個人達成率 高い順",
+  "个人成绩（达成率）从低到高": "個人達成率 低い順",
+  "版本从新到旧": "バージョン 新しい順",
+  "曲名 A → Z": "曲名順",
+  "推荐图标题": "おすすめ画像タイトル",
+  "恢复默认": "初期値に戻す",
+  "推荐你吃这些歌！": "おすすめの譜面リスト！",
+  "{name} 推荐你吃这些歌！": "{name} のおすすめ譜面！",
+  "姊妹项目": "姉妹プロジェクト",
+  "1PC · 模拟出勤抽卡与 B50": "1PC · 模擬プレイ＆B50",
 };
 
 export const messages: Record<Locale, Record<string, string>> = { zh: {}, en, ja };

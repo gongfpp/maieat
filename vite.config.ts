@@ -17,26 +17,51 @@ const homeSlogans = {
 };
 
 function homeSchema(home: string, code: Locale) {
+  const copy = homeCopy(code);
+  const pageUrl = new URL(localeMeta[code].homePath, home).href;
   return JSON.stringify({
     "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: homeTitle(code),
-    url: new URL(localeMeta[code].homePath, home).href,
-    inLanguage: localeMeta[code].htmlLang,
-    description: homeCopy(code).summary,
-    applicationCategory: "GameApplication",
-    operatingSystem: "Web",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        name: homeTitle(code),
+        url: pageUrl,
+        inLanguage: localeMeta[code].htmlLang,
+        description: copy.summary,
+        applicationCategory: "GameApplication",
+        operatingSystem: "Web",
+      },
+      {
+        "@type": "FAQPage",
+        url: pageUrl,
+        inLanguage: localeMeta[code].htmlLang,
+        mainEntity: copy.faq.items.map(({ q, a }) => ({
+          "@type": "Question",
+          name: q,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: a,
+          },
+        })),
+      },
+    ],
   }).replace(/</g, "\\u003c");
 }
 
 function homeResources(code: Locale) {
-  const { heading, items } = homeCopy(code).resources;
-  return '<section class="home-resources" aria-labelledby="home-resources-title">' +
-    '<h2 id="home-resources-title">' + escapeHtml(heading) + "</h2>" +
-    '<div class="home-resource-grid">' + items.map(({ title, text, href, label }) =>
+  const { resources, faq } = homeCopy(code);
+  const resourcesHtml = '<section class="home-resources" aria-labelledby="home-resources-title">' +
+    '<h2 id="home-resources-title">' + escapeHtml(resources.heading) + "</h2>" +
+    '<div class="home-resource-grid">' + resources.items.map(({ title, text, href, label, external }) =>
       '<section><h3>' + escapeHtml(title) + "</h3><p>" + escapeHtml(text) +
-      '</p><a href="' + escapeHtml(href) + '">' + escapeHtml(label) + "</a></section>",
+      '</p><a href="' + escapeHtml(href) + '"' + (external ? ' target="_blank" rel="noopener"' : "") + ">" + escapeHtml(label) + "</a></section>",
     ).join("") + "</div></section>";
+  const faqHtml = '<section class="home-faq" aria-labelledby="home-faq-title">' +
+    '<h2 id="home-faq-title">' + escapeHtml(faq.heading) + "</h2>" +
+    '<div class="faq-list">' + faq.items.map(({ q, a }) =>
+      '<details open><summary>' + escapeHtml(q) + "</summary><p>" + escapeHtml(a) + "</p></details>",
+    ).join("") + "</div></section>";
+  return resourcesHtml + faqHtml;
 }
 
 function replaceMeta(html: string, field: string, value: string) {

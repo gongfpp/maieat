@@ -7,3 +7,4 @@ export const siteUrl = new URL(import.meta.env.VITE_PUBLIC_SITE_URL || "https://
 export const siteDomain = new URL(siteUrl).hostname;
 export const posterDomain = "maieat.gongfpp.com";
 export const feedbackIssueUrl = "https://github.com/gongfpp/maieat/issues/new";
+export const sisterProjectUrl = "https://1pc.gongfpp.com/";

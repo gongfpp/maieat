@@ -10,7 +10,30 @@ import { siteName } from "./site";
 
 interface Preview extends PosterImage { url: string }
 
-export function PosterPanel({ entries, preferredRegion }: { entries: CollectionEntry[]; preferredRegion: Region }) {
+const titleStorageKey = "maipick.posterTitle.v1";
+
+function readPosterTitle(): string | null {
+  try {
+    return localStorage.getItem(titleStorageKey);
+  } catch {
+    return null;
+  }
+}
+
+function savePosterTitle(value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(titleStorageKey);
+    else localStorage.setItem(titleStorageKey, value);
+  } catch {
+    // Ignore storage failures when private mode blocks localStorage.
+  }
+}
+
+export function PosterPanel({ entries, preferredRegion, accountName }: {
+  entries: CollectionEntry[];
+  preferredRegion: Region;
+  accountName?: string;
+}) {
   const groups = useMemo(() => (["cn", "jp"] as const).flatMap((region) => {
     const group = entries.filter((entry) => entry.region === region);
     return group.length ? [{ region, entries: group }] : [];
@@ -21,8 +44,30 @@ export function PosterPanel({ entries, preferredRegion }: { entries: CollectionE
   const [previewHidden, setPreviewHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const defaultTitle = accountName
+    ? t("{name} 推荐你吃这些歌！", { name: accountName })
+    : t("推荐你吃这些歌！");
+  const [customTitle, setCustomTitle] = useState<string | null>(readPosterTitle);
+  const effectiveTitle = (customTitle ?? "").trim() || defaultTitle;
+  const [debouncedTitle, setDebouncedTitle] = useState(effectiveTitle);
   const region = groups.some((group) => group.region === active) ? active : groups[0]?.region;
   const poster = region && previews[region];
+
+  function updateCustomTitle(value: string) {
+    setCustomTitle(value);
+    savePosterTitle(value);
+  }
+
+  function resetCustomTitle() {
+    setCustomTitle(null);
+    savePosterTitle(null);
+  }
+
+  useEffect(() => {
+    if (effectiveTitle === debouncedTitle) return;
+    const timer = window.setTimeout(() => setDebouncedTitle(effectiveTitle), 250);
+    return () => window.clearTimeout(timer);
+  }, [effectiveTitle, debouncedTitle]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,7 +76,7 @@ export function PosterPanel({ entries, preferredRegion }: { entries: CollectionE
     setFailed([]);
     setPreviewHidden(false);
     for (const group of groups) {
-      void createPoster(group.region, group.entries, controller.signal).then((poster) => {
+      void createPoster(group.region, group.entries, controller.signal, debouncedTitle).then((poster) => {
         if (controller.signal.aborted) return;
         const url = URL.createObjectURL(poster.file);
         urls.push(url);
@@ -41,7 +86,7 @@ export function PosterPanel({ entries, preferredRegion }: { entries: CollectionE
       });
     }
     return () => { controller.abort(); urls.forEach(URL.revokeObjectURL); };
-  }, [groups]);
+  }, [groups, debouncedTitle]);
 
   async function share() {
     if (!poster || busy) return;
@@ -75,6 +120,22 @@ export function PosterPanel({ entries, preferredRegion }: { entries: CollectionE
 
   return (
     <div className="task-panel poster-panel">
+      <div className="poster-title-field">
+        <div className="poster-title-head">
+          <label htmlFor="poster-title-input">{t("推荐图标题")}</label>
+          {customTitle !== null && (
+            <button type="button" className="text-button" onClick={resetCustomTitle}>{t("恢复默认")}</button>
+          )}
+        </div>
+        <input
+          id="poster-title-input"
+          type="text"
+          maxLength={40}
+          value={customTitle ?? defaultTitle}
+          placeholder={defaultTitle}
+          onChange={(event) => updateCustomTitle(event.target.value)}
+        />
+      </div>
       {groups.length > 1 && <div className="task-actions" aria-label={t("区服")}>
         {groups.map((group) => <button type="button" className="button poster-region" key={group.region}
           aria-pressed={region === group.region} onClick={() => {

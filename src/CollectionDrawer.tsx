@@ -146,7 +146,7 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
           </div>
         </header>
         {mode !== "entries" ? <div className="drawer-entries">
-          {mode === "poster" && <PosterPanel entries={entries} preferredRegion={region} />}
+          {mode === "poster" && <PosterPanel entries={entries} preferredRegion={region} accountName={cloud.account?.name} />}
           {mode === "import" && <ScoreImportPanel key={region} region={region} entries={catalog} scores={scores} cloud={cloud} onImport={onImport} />}
           {mode === "account" && <AccountPanel cloud={cloud} />}
           {mode === "share" && <SharePanel entries={entries} />}

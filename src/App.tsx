@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, normalizeQuery, regions, statuses, types } from "./catalog";
-import type { Catalog, ChartEntry, ChartType, Region } from "./catalog";
+import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, normalizeQuery, regions, sortCharts, statuses, types } from "./catalog";
+import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
 import { mergeScores, moveChart, readCollection, removeChart, saveCollection, toggleChart } from "./collection";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { CollectionDrawer } from "./CollectionDrawer";
@@ -13,7 +13,7 @@ import { playlistIds, playlists, playlistTitle } from "./playlists";
 import type { PlaylistId } from "./playlists";
 import { locale, localeMeta, localePath, t } from "./i18n";
 import { localeOrder } from "./locales";
-import { siteName, siteSloganFor } from "./site";
+import { siteName, siteSloganFor, sisterProjectUrl } from "./site";
 import { useCloudCollection } from "./useCloudCollection";
 
 const pageSize = 24;
@@ -29,7 +29,7 @@ const dateFormat = new Intl.DateTimeFormat(localeMeta[locale].numberLocale, {
 const playlistOrder = new Map(playlistIds.map((id) => [
   id, new Map(playlists[id].picks.map((pick, index) => [JSON.stringify([playlists[id].region, pick.id, pick.type, pick.index]), index])),
 ]));
-const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", difficulty: "", type: "", levels: [] as string[], includeInactive: false };
+const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", difficulty: "", type: "", levels: [] as string[], includeInactive: false, sort: "" as SortMode | "" };
 
 function initialFilters(): typeof emptyFilters {
   const params = new URLSearchParams(location.search);
@@ -137,6 +137,15 @@ export function App() {
     };
   }, [entries, filters.includeInactive]);
 
+  const hasRegionScores = useMemo(() => entries.some((entry) => Boolean(collection.scores[entry.key])), [entries, collection.scores]);
+  const versionOrder = useMemo(() => new Map((catalog?.versions ?? []).map((version, index) => [version, index])), [catalog]);
+  const defaultSort: SortMode = filters.playlist ? "playlist" : "level-desc";
+  const effectiveSort: SortMode = (
+    ((filters.sort === "score-desc" || filters.sort === "score-asc") && !hasRegionScores)
+    || (filters.sort === "playlist" && !filters.playlist)
+    || !filters.sort
+  ) ? defaultSort : filters.sort;
+
   const filtered = useMemo(() => {
     const query = normalizeQuery(filters.query);
     const order = filters.playlist ? playlistOrder.get(filters.playlist) : undefined;
@@ -151,8 +160,12 @@ export function App() {
       && (!filters.type || entry.type === filters.type)
       && (!filters.levels.length || (entry.level !== null && filters.levels.includes(entry.level)))
     ));
-    return order ? results.sort((left, right) => order.get(left.key)! - order.get(right.key)!) : results;
-  }, [entries, filters, genre, selectedKeys]);
+    return sortCharts(results, effectiveSort, {
+      playlistOrder: order,
+      scores: collection.scores,
+      versionOrder,
+    });
+  }, [entries, filters, genre, selectedKeys, effectiveSort, collection.scores, versionOrder]);
 
   const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, lastPage);
@@ -163,7 +176,7 @@ export function App() {
     ? filters.playlist ? playlistTitle(filters.playlist, locale) : copy.heading
     : genre === selectedGenre ? t("已选谱面") : genre;
   const canReset = genre !== allGenres || filters.includeInactive || filters.query || filters.levels.length
-    || filters.type || filters.difficulty || filters.version || filters.playlist || filters.song;
+    || filters.type || filters.difficulty || filters.version || filters.playlist || filters.song || Boolean(filters.sort);
   const selectedInRegion = collection.entries.filter((entry) => entry.region === region).length;
 
   function updateFilters(update: Partial<typeof filters>) {
@@ -256,6 +269,10 @@ export function App() {
               <span>{catalog.dataVersion} · {dateFormat.format(new Date(catalog.sources.catalog.fetchedAt))}</span>
             </div>
           )}
+          <div className="sister-link">
+            <span>{t("姊妹项目")}</span>
+            <a href={sisterProjectUrl} target="_blank" rel="noopener">{t("1PC · 模拟出勤抽卡与 B50")} <span aria-hidden="true">↗</span></a>
+          </div>
         </aside>
         <main className="content">
           <div className="page-heading">
@@ -363,7 +380,27 @@ export function App() {
                   <strong className="sr-only">{number.format(filtered.length)}</strong>
                   <span className="results-hint"> · {t("点击卡片或勾选框加入下方清单")}</span>
                 </p>
-                <span>{t(filters.playlist ? "歌单顺序" : "等级 ↓ · 定数 ↓ · 曲名")}</span>
+                <label className="sort-control">
+                  <span>{t("排序")}</span>
+                  <select
+                    aria-label={t("排序方式")}
+                    value={effectiveSort}
+                    onChange={(event) => {
+                      const next = event.target.value as SortMode;
+                      updateFilters({ sort: next === defaultSort ? "" : next });
+                    }}
+                  >
+                    {filters.playlist && <option value="playlist">{t("歌单顺序")}</option>}
+                    <option value="level-desc">{t("等级 / 定数从高到低")}</option>
+                    <option value="level-asc">{t("等级 / 定数从低到高")}</option>
+                    {hasRegionScores && <>
+                      <option value="score-desc">{t("个人成绩（达成率）从高到低")}</option>
+                      <option value="score-asc">{t("个人成绩（达成率）从低到高")}</option>
+                    </>}
+                    <option value="version-desc">{t("版本从新到旧")}</option>
+                    <option value="title-asc">{t("曲名 A → Z")}</option>
+                  </select>
+                </label>
               </div>
               {listed.length ? (
                 <div className="chart-grid">
@@ -390,16 +427,29 @@ export function App() {
               }}>{t("重新加载")}</button>
             </div>
           ) : <p className="notice" role="status">{t("正在加载{region}曲库…", { region: t(regions[region]) })}</p>}
-          {defaultView && !canReset && <section className="home-resources" aria-labelledby="home-resources-title">
-            <h2 id="home-resources-title">{copy.resources.heading}</h2>
-            <div className="home-resource-grid">
-              {copy.resources.items.map(({ title, text, href, label }) => <section key={href}>
-                <h3>{title}</h3>
-                <p>{text}</p>
-                <a href={href}>{label}</a>
-              </section>)}
-            </div>
-          </section>}
+          {defaultView && !canReset && <>
+            <section className="home-resources" aria-labelledby="home-resources-title">
+              <h2 id="home-resources-title">{copy.resources.heading}</h2>
+              <div className="home-resource-grid">
+                {copy.resources.items.map(({ title, text, href, label, external }) => <section key={href}>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                  <a href={href} target={external ? "_blank" : undefined} rel={external ? "noopener" : undefined}>{label}</a>
+                </section>)}
+              </div>
+            </section>
+            <section className="home-faq" aria-labelledby="home-faq-title">
+              <h2 id="home-faq-title">{copy.faq.heading}</h2>
+              <div className="faq-list">
+                {copy.faq.items.map(({ q, a }, index) => (
+                  <details key={q} open={index === 0}>
+                    <summary>{q}</summary>
+                    <p>{a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          </>}
         </main>
       </div>
       <section className="collection-bar" aria-label={t("我的推荐清单")}>

@@ -89,7 +89,7 @@ export function ExamplePosterDialog({ region, catalog, onClose }: {
     let objectUrl = "";
     setPreview(null);
     setFailed(false);
-    void createPoster(region, sampleEntries, controller.signal)
+    void createPoster(region, sampleEntries, controller.signal, t("推荐你吃这些歌！"))
       .then((poster) => {
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(poster.file);

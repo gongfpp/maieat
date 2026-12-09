@@ -1,13 +1,9 @@
-const legacyOrigin = "https://maipick.gongfpp.icu";
-const edgeCustomOrigin = "https://maieat.gongfpp.icu";
-
 function json(value, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 }
 
 function originAllowed(origin, site, edgeOrigin) {
-  return origin === site || origin === edgeCustomOrigin || origin === legacyOrigin || origin === "https://maipick-tools.pages.dev"
-    || (edgeOrigin && origin === edgeOrigin);
+  return origin === site || (edgeOrigin && origin === edgeOrigin);
 }
 
 export default {

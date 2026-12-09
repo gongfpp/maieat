@@ -172,12 +172,13 @@ function loadJacket(url: string, signal: AbortSignal) {
   });
 }
 
-export async function createPoster(region: Region, entries: CollectionEntry[], signal: AbortSignal): Promise<PosterImage> {
+export async function createPoster(region: Region, entries: CollectionEntry[], signal: AbortSignal, title?: string): Promise<PosterImage> {
   await document.fonts.ready;
   signal.throwIfAborted();
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
   if (!context || !entries.length) throw new Error("无法生成推荐图。");
+  const heading = (title ?? "").trim() || "推荐你吃这些歌！";
   const count = entries.length;
   const columns = count === 1 ? 1 : count <= 6 ? 2 : count <= 15 ? 3 : count <= 24 ? 4 : Math.min(9, Math.max(5, Math.ceil(Math.sqrt(count / 3))));
   const width = columns * cardWidth + (columns - 1) * gap + margin * 2;
@@ -232,8 +233,14 @@ export async function createPoster(region: Region, entries: CollectionEntry[], s
       rounded(context, margin, 26, width - margin * 2, 100, 15, "#ffffff");
       rounded(context, margin + 20, 47, 6, 56, 3, theme.detail);
       context.fillStyle = theme.ink;
-      context.font = `800 34px ${face}`;
-      context.fillText("我的谱面推荐", margin + 39, 71);
+      const maxTitleWidth = width - margin * 2 - 58;
+      let headingSize = 34;
+      context.font = `800 ${headingSize}px ${face}`;
+      while (headingSize > 20 && context.measureText(heading).width > maxTitleWidth) {
+        headingSize -= 2;
+        context.font = `800 ${headingSize}px ${face}`;
+      }
+      context.fillText(heading, margin + 39, 71, maxTitleWidth);
       context.font = `650 19px ${face}`;
       context.fillStyle = theme.accent;
       context.fillText(`${regions[region]} · ${count} 张谱面`, margin + 39, 101);

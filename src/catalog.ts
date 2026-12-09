@@ -99,3 +99,50 @@ export function compareCharts(a: Chart & { title: string }, b: Chart & { title: 
     || (b.constant ?? -1) - (a.constant ?? -1)
     || titleCollation.compare(a.title, b.title);
 }
+
+export type SortMode = "playlist" | "level-desc" | "level-asc" | "score-desc" | "score-asc" | "version-desc" | "title-asc";
+
+export function sortCharts(
+  entries: ChartEntry[],
+  mode: SortMode,
+  options: {
+    playlistOrder?: Map<string, number>;
+    scores?: Record<string, { achievement: number }>;
+    versionOrder?: Map<string, number>;
+  } = {},
+): ChartEntry[] {
+  const { playlistOrder, scores, versionOrder } = options;
+  return [...entries].sort((a, b) => {
+    if (mode === "playlist" && playlistOrder) {
+      return (playlistOrder.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (playlistOrder.get(b.key) ?? Number.MAX_SAFE_INTEGER)
+        || compareCharts(a, b);
+    }
+    if (mode === "level-asc") {
+      const aLevel = a.level === null ? Number.MAX_SAFE_INTEGER : levelRank(a.level);
+      const bLevel = b.level === null ? Number.MAX_SAFE_INTEGER : levelRank(b.level);
+      return aLevel - bLevel
+        || (a.constant ?? Number.MAX_SAFE_INTEGER) - (b.constant ?? Number.MAX_SAFE_INTEGER)
+        || titleCollation.compare(a.title, b.title);
+    }
+    if (mode === "score-desc" || mode === "score-asc") {
+      const aScore = scores?.[a.key]?.achievement;
+      const bScore = scores?.[b.key]?.achievement;
+      const aHas = aScore !== undefined;
+      const bHas = bScore !== undefined;
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (aHas && bHas && aScore !== bScore) {
+        return mode === "score-desc" ? bScore - aScore : aScore - bScore;
+      }
+      return compareCharts(a, b);
+    }
+    if (mode === "version-desc") {
+      const aVer = versionOrder?.get(a.version ?? "") ?? -1;
+      const bVer = versionOrder?.get(b.version ?? "") ?? -1;
+      return bVer - aVer || compareCharts(a, b);
+    }
+    if (mode === "title-asc") {
+      return titleCollation.compare(a.title, b.title) || compareCharts(a, b);
+    }
+    return compareCharts(a, b);
+  });
+}
