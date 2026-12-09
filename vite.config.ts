@@ -10,7 +10,11 @@ import { songDetailPages } from "./scripts/song-details.mjs";
 import { songLookupPages } from "./scripts/song-lookup.mjs";
 
 const homeTitle = (locale: Locale) => `${homeCopy(locale).heading} | maieat`;
-const homeSlogans = { zh: "maimai今天吃什么", en: "What to play in maimai today", ja: "今日のmaimai、何を遊ぶ？" };
+const homeSlogans = {
+  zh: "maimai 吃分图制作，告诉朋友今天吃什么",
+  en: "Make maimai score-farming posters for friends",
+  ja: "maimai 稼ぎ譜面画像を作って友だちに共有",
+};
 
 function homeSchema(home: string, code: Locale) {
   return JSON.stringify({

@@ -6,7 +6,7 @@ export function escapeHtml(value) {
 
 export function socialTags(address, title, description, type = "website", locale = "zh_CN") {
   const image = new URL("/social/maieat-card.jpg", address).href;
-  const imageAlt = "maieat，maimai今天吃什么";
+  const imageAlt = "maieat，maimai 吃分图制作，告诉朋友今天吃什么";
   return [
     ["og:type", type], ["og:site_name", "maieat"], ["og:locale", locale], ["og:url", address],
     ["og:title", title], ["og:description", description], ["og:image", image], ["og:image:type", "image/jpeg"],

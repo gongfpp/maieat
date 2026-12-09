@@ -102,6 +102,14 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
 
   return (
     <div className="task-panel">
+      <div className="panel-callout">
+        <h3>{t("导入成绩有什么用？会看到什么？")}</h3>
+        <ul>
+          <li>{t("曲库与清单对照达成率：导入后，匹配到的谱面卡片右下角和清单条目会显示个人达成率，方便挑出打得稳的吃分曲。")}</li>
+          <li>{t("不覆盖推荐评价：导入仅用于选谱参考，你写好的推荐理由、标签和排序都会原样保留。")}</li>
+          <li>{t("仅自己可见：个人达成率不会出现在导出的 PNG 推荐图或公开分享链接里。")}</li>
+        </ul>
+      </div>
       <div className="import-overview">
         <a href={localeMeta[locale].importGuidePath} target="_blank" rel="noopener">{t("落雪成绩导入指南")} <span aria-hidden="true">↗</span></a>
         <p role="status">{t("当前区服已导入 {count} 张谱面的成绩。", { count: savedCount })} {syncStatus}</p>

@@ -56,6 +56,9 @@ export function AccountPanel({ cloud }: { cloud: ReturnType<typeof useCloudColle
     <div className="task-panel">
       {cloud.checkingSession ? <p role="status">{t("正在检查登录状态…")}</p> : cloud.account ? (
         <>
+          <div className="panel-callout">
+            <p>{t("云端同步范围：推荐清单、排序、推荐理由、标签及已导入的个人成绩都会自动同步，换设备登录即可继续编辑。")}</p>
+          </div>
           <p>{t("当前账号")} <strong>{cloud.account.name}</strong></p>
           <p role="status">{cloud.conflict ? t("本地和云端各有一份清单。请选择要继续使用的版本。")
             : cloud.error || (cloud.pending ? t("云端同步中…") : t("已与云端同步。"))}</p>
@@ -83,6 +86,14 @@ export function AccountPanel({ cloud }: { cloud: ReturnType<typeof useCloudColle
         </>
       ) : (
         <form aria-label={registering ? t("注册 {site} 账号", { site: siteName }) : t("登录 {site}", { site: siteName })} onSubmit={submitAuthentication}>
+          <div className="panel-callout">
+            <h3>{t("登录账号有什么用？")}</h3>
+            <ul>
+              <li>{t("跨设备云端同步：换设备或清理浏览器缓存后，推荐清单、评语、标签和已导入成绩不会丢失。")}</li>
+              <li>{t("随时管理分享链接：发布的只读清单链接与账号绑定，可在任意设备查看或撤销。")}</li>
+              <li>{t("不登录也能用：游客模式可直接使用全部选谱、出图与分享功能，数据保存在当前浏览器。")}</li>
+            </ul>
+          </div>
           <p>{registering ? t("创建 {site} 账号后，可在其他设备同步清单和成绩。", { site: siteName }) : t("登录后可在其他设备继续编辑同一份清单。")}</p>
           {cloud.sessionUnavailable && !registering && <p className="account-hint" role="status">{t("暂时无法恢复会话，可以直接登录。")}</p>}
           <label className="task-note">{t("用户名")}

@@ -5,6 +5,8 @@ import { mergeScores, moveChart, readCollection, removeChart, saveCollection, to
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { CollectionDrawer } from "./CollectionDrawer";
 import type { DrawerMode } from "./CollectionDrawer";
+import { ExamplePosterDialog } from "./ExamplePosterDialog";
+import { FeedbackWidget } from "./FeedbackWidget";
 import { Jacket } from "./Jacket";
 import { homeCopy } from "./home-copy";
 import { playlistIds, playlists, playlistTitle } from "./playlists";
@@ -72,6 +74,7 @@ function ChartCard({ entry, checked, score, onToggle }: {
           <span className={`chart-type ${entry.type}`}>{t(types[entry.type])}</span>
           <span className="chart-version" title={entry.version ?? t("版本未知")}>{entry.version ?? t("版本未知")}</span>
           {entry.status !== "active" && <span className="chart-status">{t(statuses[entry.status])}</span>}
+          {checked && <span className="chart-selected-badge">{t("已加入")}</span>}
         </div>
       </div>
       <div className="chart-level">
@@ -96,6 +99,7 @@ export function App() {
   const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(
     () => new URLSearchParams(location.search).get("panel") === "import" ? "import" : null,
   );
+  const [exampleOpen, setExampleOpen] = useState(false);
   const cloud = useCloudCollection(collection, setCollection);
   const catalog = catalogs[region];
   const copy = homeCopy(locale);
@@ -215,8 +219,18 @@ export function App() {
               ))}
             </nav>
             <a className="button header-utility" href={copy.lookup.href} title={copy.lookup.label}>{copy.lookup.label}</a>
-            <button className="button header-utility" type="button" onClick={() => setDrawerMode("import")}>{t("导入成绩")}</button>
-            <button className="button header-utility" type="button" onClick={() => setDrawerMode("account")}>
+            <button
+              className="button header-utility"
+              type="button"
+              title={t("导入落雪或水鱼成绩，在曲库和清单中对照个人达成率")}
+              onClick={() => setDrawerMode("import")}
+            >{t("导入成绩")}</button>
+            <button
+              className="button header-utility"
+              type="button"
+              title={t("登录后可跨设备同步推荐清单与成绩，不登录也可直接使用")}
+              onClick={() => setDrawerMode("account")}
+            >
               {cloud.account ? t("云端同步") : t("账号")}
             </button>
           </div>
@@ -250,7 +264,30 @@ export function App() {
               <h1>{heading}</h1>
               {defaultView && <>
                 <p className="home-summary">{copy.summary}</p>
+                <div className="workflow-row">
+                  <ol className="workflow-steps" aria-label={t("制作流程")}>
+                    <li data-state={collection.entries.length > 0 ? "done" : "active"}>
+                      <span className="step-num" aria-hidden="true">1</span>
+                      <span>{t("筛选并勾选谱面")}</span>
+                    </li>
+                    <li data-state={collection.entries.length > 0 ? "active" : "idle"}>
+                      <span className="step-num" aria-hidden="true">2</span>
+                      <span>{t("写理由与标签")}</span>
+                    </li>
+                    <li data-state={collection.entries.length > 0 ? "ready" : "idle"}>
+                      <span className="step-num" aria-hidden="true">3</span>
+                      <span>{t("生成推荐图 / 分享")}</span>
+                    </li>
+                  </ol>
+                  <button
+                    type="button"
+                    className="example-trigger"
+                    disabled={!entries.length}
+                    onClick={() => setExampleOpen(true)}
+                  >{t("看成品示例")}</button>
+                </div>
                 <nav className="home-links" aria-label={t("选谱与导入指南")}>
+                  <span className="home-links-label">{t("选谱灵感参考：")}</span>
                   {copy.guides.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}
                 </nav>
               </>}
@@ -324,6 +361,7 @@ export function App() {
                 <p aria-live="polite">
                   {t("共 {count} 张谱面", { count: number.format(filtered.length) })}
                   <strong className="sr-only">{number.format(filtered.length)}</strong>
+                  <span className="results-hint"> · {t("点击卡片或勾选框加入下方清单")}</span>
                 </p>
                 <span>{t(filters.playlist ? "歌单顺序" : "等级 ↓ · 定数 ↓ · 曲名")}</span>
               </div>
@@ -370,14 +408,36 @@ export function App() {
             <div className="collection-summary">{t("我的推荐清单")} <strong aria-live="polite">{collection.entries.length}</strong></div>
             <div className="save-status">{storageOk ? t("已保存在此浏览器") : t("无法本地保存，请导出清单")}</div>
           </div>
-          <div className="collection-preview" aria-hidden="true">
-            {collection.entries.slice(0, 3).map((entry) => (
-              <span key={entry.key} title={displayTitle(entry.title)}>{displayTitle(entry.title)} · {entry.difficulty}</span>
-            ))}
+          {collection.entries.length === 0 ? (
+            <div className="collection-preview">
+              <span className="collection-empty-hint">{t("勾选上方谱面加入清单，即可写评语并生成推荐长图")}</span>
+            </div>
+          ) : (
+            <div className="collection-preview" aria-hidden="true">
+              {collection.entries.slice(0, 3).map((entry) => (
+                <span key={entry.key} title={displayTitle(entry.title)}>{displayTitle(entry.title)} · {entry.difficulty}</span>
+              ))}
+              {collection.entries.length > 3 && (
+                <span className="collection-more">+{collection.entries.length - 3}</span>
+              )}
+            </div>
+          )}
+          <div className="collection-bar-actions">
+            <button className="button" type="button" onClick={() => setDrawerMode("entries")}>{t("编辑清单")}</button>
+            <button
+              className="button primary"
+              type="button"
+              disabled={!collection.entries.length}
+              title={collection.entries.length ? t("生成 PNG 推荐长图") : t("请先勾选至少 1 张谱面")}
+              onClick={() => setDrawerMode("poster")}
+            >{t("生成推荐图")} <span aria-hidden="true">↗</span></button>
           </div>
-          <button className="button primary" type="button" onClick={() => setDrawerMode("entries")}>{t("编辑清单")} <span aria-hidden="true">↗</span></button>
         </div>
       </section>
+      <FeedbackWidget region={region} />
+      {exampleOpen && entries.length > 0 && (
+        <ExamplePosterDialog region={region} catalog={entries} onClose={() => setExampleOpen(false)} />
+      )}
       {drawerMode && (
         <CollectionDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
           cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
