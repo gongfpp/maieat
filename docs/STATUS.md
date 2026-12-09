@@ -190,3 +190,4 @@ Edge 桌面验证了四字标签限制、两区服配色切换和只读分享的
 - 「账号与同步」「导入成绩」面板顶部新增用途与隐私范围说明卡片（`.panel-callout`），页首按钮补充 `title` 提示。
 - 新增右下角轻量浮动「反馈」按钮及意见反馈弹窗（支持复制格式化反馈文本或带预填信息跳转 GitHub Issue）。
 - 本地 `npm run build`（`tsc --noEmit && vite build`）通过，生成 51 个 sitemap URL 及中/英/日首页；浏览器实测 1440×900 桌面端与 393×852 移动端均无横向溢出与元素遮挡，并修复了移动端窄屏下曲库分类下拉框被挤压的问题。
+- 已合并至 `main`（commit `e4e06f2`）并推送至 GitHub（保持公开仓库）；构建发布到 Cloudflare Pages `maipick-gongfpp`（`https://bb5980cd.maipick-gongfpp.pages.dev`）。线上核对 `https://maieat.gongfpp.com` `/`、`/en/`、`/ja/` 均返回 200 且显示最新标语与标题，`/api/account` 返回 200 `{"account":null}`，`/catalog/cn.json` 返回 200，`sitemap.xml` 包含 51 条 URL，不存在路径返回 404。
