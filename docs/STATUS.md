@@ -199,3 +199,4 @@ Edge 桌面验证了四字标签限制、两区服配色切换和只读分享的
 - 在左侧边栏「姊妹项目」与底部资源卡片加入指向 `https://1pc.gongfpp.com/`（1PC · 舞萌 DX 模拟出勤抽卡与 B50 图鉴）的外链。
 - 面向哥飞 On-Page SEO 体检规则（600 词封顶阈值与结构化数据），为三语首页补充「常见问题与使用说明」静态 HTML 内容及 `FAQPage` + `WebApplication` JSON-LD 复合结构；`dist/index.html`、`dist/en/index.html`、`dist/ja/index.html` 原始文本分别达到 1,071 / 736 / 1,330 词级字符量。
 - 停止继续维护与使用 `.icu` 入口，清理 `deploy/cloudflare/pages.js` 中冗余 `.icu` 允许来源，并更新 `deploy/DEPLOYMENT.md` 说明以 `maieat.gongfpp.com` 为唯一生产域名。
+- 已合并至 `main`（commit `cc0c0a0`）并推送至 GitHub；已发布至 Cloudflare Pages `maipick-gongfpp`（`https://c2f70db1.maipick-gongfpp.pages.dev`）。线上核对 `https://maieat.gongfpp.com` `/`、`/en/`、`/ja/` 均返回 200 并包含 `1pc.gongfpp.com` 外链、FAQ 内容与 `['WebApplication', 'FAQPage']` JSON-LD，`/api/account` 返回 200 `{"account":null}`，`sitemap.xml` 包含 51 条 URL，不存在路径返回 404。
