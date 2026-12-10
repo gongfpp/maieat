@@ -200,3 +200,12 @@ Edge 桌面验证了四字标签限制、两区服配色切换和只读分享的
 - 面向哥飞 On-Page SEO 体检规则（600 词封顶阈值与结构化数据），为三语首页补充「常见问题与使用说明」静态 HTML 内容及 `FAQPage` + `WebApplication` JSON-LD 复合结构；`dist/index.html`、`dist/en/index.html`、`dist/ja/index.html` 原始文本分别达到 1,071 / 736 / 1,330 词级字符量。
 - 停止继续维护与使用 `.icu` 入口，清理 `deploy/cloudflare/pages.js` 中冗余 `.icu` 允许来源，并更新 `deploy/DEPLOYMENT.md` 说明以 `maieat.gongfpp.com` 为唯一生产域名。
 - 已合并至 `main`（commit `cc0c0a0`）并推送至 GitHub；已发布至 Cloudflare Pages `maipick-gongfpp`（`https://c2f70db1.maipick-gongfpp.pages.dev`）。线上核对 `https://maieat.gongfpp.com` `/`、`/en/`、`/ja/` 均返回 200 并包含 `1pc.gongfpp.com` 外链、FAQ 内容与 `['WebApplication', 'FAQPage']` JSON-LD，`/api/account` 返回 200 `{"account":null}`，`sitemap.xml` 包含 51 条 URL，不存在路径返回 404。
+
+## 2026-12-10 推荐图视觉升级、Rating 排序、清单置顶置底与 QQ 反馈群
+
+- 新增 `src/rating.ts` 计算单曲达成率评级、个人 Rating（整数缩放向下取整）及定数对应的「鸟+（100.5%）/ 鸟（100.0%）」目标 Rating。
+- 升级 `src/poster.ts` 推荐图卡片视觉：按难度等级展示官方色系（左色条、边框、难度徽标与定数角标），用清凉/暖黄底色分区区分「定数目标 Rating 与个人成绩条」及「推荐理由与标签区」，默认携带个人达成率与 Rating（可在推荐图面板勾选隐藏），并在导出面板新增独立「复制图片」按钮。
+- 推荐清单编辑面板将单步「上移 / 下移」改为「置顶 / 置底」；曲库排序新增「个人 Rating 分从高到低」，未导入成绩且未登录时将 Rating 与达成率排序选项保留并置灰标注「（需要登录）」。
+- 意见反馈弹窗与左侧栏新增 QQ 反馈群 `669444112` 及一键复制群号按钮。
+- 核对 Cloudflare D1 生产库 `maipick`（`af002693-abf7-444b-b7cc-a1b5da081715`）当前容量约 `102 kB`（免费版上限 500 MB）。
+- 本地 `npm run build` 与浏览器实测通过（含未登录置灰状态、导入 3 条成绩按 Rating 与达成率排序差异、置顶/置底、推荐图视觉与复制、QQ 群复制及 393×852 移动端无溢出）。

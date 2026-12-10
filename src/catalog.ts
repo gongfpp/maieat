@@ -1,3 +1,5 @@
+import { chartRating } from "./rating";
+
 export type Region = "cn" | "jp";
 export type ChartType = "standard" | "dx" | "utage" | "utage2p";
 export type ChartStatus = "active" | "removed" | "disabled" | "upcoming" | "archived";
@@ -100,7 +102,7 @@ export function compareCharts(a: Chart & { title: string }, b: Chart & { title: 
     || titleCollation.compare(a.title, b.title);
 }
 
-export type SortMode = "playlist" | "level-desc" | "level-asc" | "score-desc" | "score-asc" | "version-desc" | "title-asc";
+export type SortMode = "playlist" | "level-desc" | "level-asc" | "rating-desc" | "score-desc" | "score-asc" | "version-desc" | "title-asc";
 
 export function sortCharts(
   entries: ChartEntry[],
@@ -123,6 +125,18 @@ export function sortCharts(
       return aLevel - bLevel
         || (a.constant ?? Number.MAX_SAFE_INTEGER) - (b.constant ?? Number.MAX_SAFE_INTEGER)
         || titleCollation.compare(a.title, b.title);
+    }
+    if (mode === "rating-desc") {
+      const aScore = scores?.[a.key]?.achievement;
+      const bScore = scores?.[b.key]?.achievement;
+      const aRating = aScore !== undefined ? chartRating(a.constant, aScore) : null;
+      const bRating = bScore !== undefined ? chartRating(b.constant, bScore) : null;
+      if ((aRating !== null) !== (bRating !== null)) return aRating !== null ? -1 : 1;
+      if (aRating !== null && bRating !== null) {
+        if (aRating !== bRating) return bRating - aRating;
+        if (aScore !== undefined && bScore !== undefined && aScore !== bScore) return bScore - aScore;
+      }
+      return compareCharts(a, b);
     }
     if (mode === "score-desc" || mode === "score-asc") {
       const aScore = scores?.[a.key]?.achievement;

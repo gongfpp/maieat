@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { regions } from "./catalog";
 import type { Region } from "./catalog";
 import { downloadFile } from "./collection";
-import type { CollectionEntry } from "./collection";
+import type { Collection, CollectionEntry } from "./collection";
 import { t } from "./i18n";
 import { createPoster } from "./poster";
 import type { PosterImage } from "./poster";
@@ -29,21 +29,24 @@ function savePosterTitle(value: string | null) {
   }
 }
 
-export function PosterPanel({ entries, preferredRegion, accountName }: {
+export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
   entries: CollectionEntry[];
   preferredRegion: Region;
   accountName?: string;
+  scores: Collection["scores"];
 }) {
   const groups = useMemo(() => (["cn", "jp"] as const).flatMap((region) => {
     const group = entries.filter((entry) => entry.region === region);
     return group.length ? [{ region, entries: group }] : [];
   }), [entries]);
+  const hasAnyScore = useMemo(() => entries.some((entry) => Boolean(scores[entry.key])), [entries, scores]);
   const [active, setActive] = useState<Region>(preferredRegion);
   const [previews, setPreviews] = useState<Partial<Record<Region, Preview>>>({});
   const [failed, setFailed] = useState<Region[]>([]);
   const [previewHidden, setPreviewHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [includeScores, setIncludeScores] = useState(true);
   const defaultTitle = accountName
     ? t("{name} 推荐你吃这些歌！", { name: accountName })
     : t("推荐你吃这些歌！");
@@ -76,7 +79,10 @@ export function PosterPanel({ entries, preferredRegion, accountName }: {
     setFailed([]);
     setPreviewHidden(false);
     for (const group of groups) {
-      void createPoster(group.region, group.entries, controller.signal, debouncedTitle).then((poster) => {
+      void createPoster(group.region, group.entries, controller.signal, {
+        title: debouncedTitle,
+        scores: includeScores ? scores : undefined,
+      }).then((poster) => {
         if (controller.signal.aborted) return;
         const url = URL.createObjectURL(poster.file);
         urls.push(url);
@@ -86,7 +92,27 @@ export function PosterPanel({ entries, preferredRegion, accountName }: {
       });
     }
     return () => { controller.abort(); urls.forEach(URL.revokeObjectURL); };
-  }, [groups, debouncedTitle]);
+  }, [groups, debouncedTitle, includeScores, scores]);
+
+  async function copyImage() {
+    if (!poster || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": poster.file })]);
+          setNotice(t("图片已复制，粘贴到聊天窗口即可发送。"));
+          return;
+        } catch {
+          // Some browsers restrict image clipboard writes even when the API exists.
+        }
+      }
+      setNotice(t("当前浏览器不支持直接复制图片，请点击「下载图片」。"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function share() {
     if (!poster || busy) return;
@@ -136,6 +162,16 @@ export function PosterPanel({ entries, preferredRegion, accountName }: {
           onChange={(event) => updateCustomTitle(event.target.value)}
         />
       </div>
+      {hasAnyScore && (
+        <label className="status-filter poster-score-toggle">
+          <input
+            type="checkbox"
+            checked={includeScores}
+            onChange={(event) => setIncludeScores(event.target.checked)}
+          />
+          {t("在推荐图中显示个人成绩")}
+        </label>
+      )}
       {groups.length > 1 && <div className="task-actions" aria-label={t("区服")}>
         {groups.map((group) => <button type="button" className="button poster-region" key={group.region}
           aria-pressed={region === group.region} onClick={() => {
@@ -145,6 +181,7 @@ export function PosterPanel({ entries, preferredRegion, accountName }: {
       <div className="task-actions">
         <button type="button" className="button primary" disabled={!poster}
           onClick={() => { if (poster) downloadFile(poster.file, poster.file.name); }}>{t("下载图片")}</button>
+        <button type="button" className="button" disabled={!poster || busy} onClick={() => void copyImage()}>{t("复制图片")}</button>
         <button type="button" className="button" disabled={!poster || busy} onClick={() => void share()}>{t("分享图片")}</button>
       </div>
       {(!poster || notice) && <p role="status">{notice || (region && failed.includes(region) ? t("图片生成失败，请返回清单后重试。") : t("正在生成推荐图…"))}</p>}

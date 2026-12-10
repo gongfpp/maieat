@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Region } from "./catalog";
 import { t } from "./i18n";
-import { feedbackIssueUrl } from "./site";
+import { feedbackIssueUrl, feedbackQqGroup } from "./site";
 
 const categoryOptions = [
   "功能建议",
@@ -16,6 +16,7 @@ export function FeedbackWidget({ region }: { region: Region }) {
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
   const [notice, setNotice] = useState("");
+  const [qqCopied, setQqCopied] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const categoryId = useId();
   const detailId = useId();
@@ -33,6 +34,17 @@ export function FeedbackWidget({ region }: { region: Region }) {
   function close() {
     setOpen(false);
     setNotice("");
+    setQqCopied(false);
+  }
+
+  async function copyQqGroup() {
+    try {
+      await navigator.clipboard.writeText(feedbackQqGroup);
+      setQqCopied(true);
+      setNotice(t("已复制 QQ 反馈群号 {group}。", { group: feedbackQqGroup }));
+    } catch {
+      setNotice(t("复制失败，请手动输入 QQ 群号：{group}", { group: feedbackQqGroup }));
+    }
   }
 
   function formatFeedback() {
@@ -111,6 +123,12 @@ export function FeedbackWidget({ region }: { region: Region }) {
             </header>
             <div className="modal-content">
               <p className="modal-lead">{t("遇到问题、发现曲库/定数有误，或有功能建议都可以告诉我们。")}</p>
+              <div className="feedback-qq-box">
+                <span>{t("QQ 反馈群")}：<strong>{feedbackQqGroup}</strong></span>
+                <button type="button" className="button" onClick={() => void copyQqGroup()}>
+                  {qqCopied ? t("已复制") : t("复制群号")}
+                </button>
+              </div>
               <div className="task-panel">
                 <label className="task-note" htmlFor={categoryId}>
                   <span>{t("反馈类型")}</span>

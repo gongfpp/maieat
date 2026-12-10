@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartEntry, Region } from "./catalog";
-import type { CollectionEntry } from "./collection";
+import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { t } from "./i18n";
 import { createPoster } from "./poster";
 import type { PosterImage } from "./poster";
@@ -74,6 +74,12 @@ export function ExamplePosterDialog({ region, catalog, onClose }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const sampleEntries = useMemo(() => buildSampleEntries(region, catalog), [region, catalog]);
+  const sampleScores = useMemo<Record<string, ScoreSnapshot>>(() => {
+    const result: Record<string, ScoreSnapshot> = {};
+    if (sampleEntries[0]) result[sampleEntries[0].key] = { source: "generic", achievement: 100.6824 };
+    if (sampleEntries[1]) result[sampleEntries[1].key] = { source: "generic", achievement: 100.1450 };
+    return result;
+  }, [sampleEntries]);
   const [preview, setPreview] = useState<(PosterImage & { url: string }) | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -89,7 +95,10 @@ export function ExamplePosterDialog({ region, catalog, onClose }: {
     let objectUrl = "";
     setPreview(null);
     setFailed(false);
-    void createPoster(region, sampleEntries, controller.signal, t("推荐你吃这些歌！"))
+    void createPoster(region, sampleEntries, controller.signal, {
+      title: t("推荐你吃这些歌！"),
+      scores: sampleScores,
+    })
       .then((poster) => {
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(poster.file);
@@ -102,7 +111,7 @@ export function ExamplePosterDialog({ region, catalog, onClose }: {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [region, sampleEntries]);
+  }, [region, sampleEntries, sampleScores]);
 
   return (
     <dialog

@@ -8,3 +8,4 @@ export const siteDomain = new URL(siteUrl).hostname;
 export const posterDomain = "maieat.gongfpp.com";
 export const feedbackIssueUrl = "https://github.com/gongfpp/maieat/issues/new";
 export const sisterProjectUrl = "https://1pc.gongfpp.com/";
+export const feedbackQqGroup = "669444112";

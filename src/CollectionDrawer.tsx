@@ -146,7 +146,7 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
           </div>
         </header>
         {mode !== "entries" ? <div className="drawer-entries">
-          {mode === "poster" && <PosterPanel entries={entries} preferredRegion={region} accountName={cloud.account?.name} />}
+          {mode === "poster" && <PosterPanel entries={entries} preferredRegion={region} accountName={cloud.account?.name} scores={scores} />}
           {mode === "import" && <ScoreImportPanel key={region} region={region} entries={catalog} scores={scores} cloud={cloud} onImport={onImport} />}
           {mode === "account" && <AccountPanel cloud={cloud} />}
           {mode === "share" && <SharePanel entries={entries} />}
@@ -187,10 +187,10 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
                       onPointerCancel={(event) => finishDrag(event, false)}
                       onLostPointerCapture={(event) => finishDrag(event, false)}
                     >⠿</span>
-                    <button type="button" title={t("上移")} aria-label={t("上移 {title}", { title })} disabled={index === 0}
-                      onClick={() => move(entry.key, entries[index - 1].key)}>↑</button>
-                    <button type="button" title={t("下移")} aria-label={t("下移 {title}", { title })} disabled={index + 1 === entries.length}
-                      onClick={() => move(entry.key, entries[index + 1].key)}>↓</button>
+                    <button type="button" title={t("置顶")} aria-label={t("置顶 {title}", { title })} disabled={index === 0}
+                      onClick={() => move(entry.key, entries[0].key)}>⤒</button>
+                    <button type="button" title={t("置底")} aria-label={t("置底 {title}", { title })} disabled={index + 1 === entries.length}
+                      onClick={() => move(entry.key, entries[entries.length - 1].key)}>⤓</button>
                     <button type="button" title={t("移除")} aria-label={t("移除 {title}", { title })}
                       onClick={() => onRemove(entry.key)}>×</button>
                   </div>

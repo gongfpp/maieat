@@ -13,7 +13,8 @@ import { playlistIds, playlists, playlistTitle } from "./playlists";
 import type { PlaylistId } from "./playlists";
 import { locale, localeMeta, localePath, t } from "./i18n";
 import { localeOrder } from "./locales";
-import { siteName, siteSloganFor, sisterProjectUrl } from "./site";
+import { chartRating } from "./rating";
+import { feedbackQqGroup, siteName, siteSloganFor, sisterProjectUrl } from "./site";
 import { useCloudCollection } from "./useCloudCollection";
 
 const pageSize = 24;
@@ -54,6 +55,7 @@ function ChartCard({ entry, checked, score, onToggle }: {
   onToggle: () => void;
 }) {
   const title = displayTitle(entry.title);
+  const rating = score ? chartRating(entry.constant, score.achievement) : null;
   return (
     <article className="chart-card" data-difficulty={entry.difficultyIndex ?? "party"} data-selected={checked}
       onClick={(event) => {
@@ -80,7 +82,11 @@ function ChartCard({ entry, checked, score, onToggle }: {
       <div className="chart-level">
         <strong title={t("显示等级")}>{entry.level ?? "—"}</strong>
         <span title={t("谱面定数")}>{entry.constant?.toFixed(1) ?? "—"}</span>
-        {score && <span className="imported-score" title={t("导入的个人达成率")}>{score.achievement.toFixed(2)}%</span>}
+        {score && (
+          <span className="imported-score" title={rating !== null ? t("导入的个人达成率 · Rating {rating}", { rating }) : t("导入的个人达成率")}>
+            {score.achievement.toFixed(2)}%{rating !== null ? ` · ${rating}` : ""}
+          </span>
+        )}
       </div>
     </article>
   );
@@ -100,6 +106,7 @@ export function App() {
     () => new URLSearchParams(location.search).get("panel") === "import" ? "import" : null,
   );
   const [exampleOpen, setExampleOpen] = useState(false);
+  const [qqCopied, setQqCopied] = useState(false);
   const cloud = useCloudCollection(collection, setCollection);
   const catalog = catalogs[region];
   const copy = homeCopy(locale);
@@ -138,10 +145,12 @@ export function App() {
   }, [entries, filters.includeInactive]);
 
   const hasRegionScores = useMemo(() => entries.some((entry) => Boolean(collection.scores[entry.key])), [entries, collection.scores]);
+  const scoreSortDisabled = !hasRegionScores;
+  const scoreSortSuffix = hasRegionScores ? "" : (!cloud.account ? t("（需要登录）") : t("（需先导入成绩）"));
   const versionOrder = useMemo(() => new Map((catalog?.versions ?? []).map((version, index) => [version, index])), [catalog]);
   const defaultSort: SortMode = filters.playlist ? "playlist" : "level-desc";
   const effectiveSort: SortMode = (
-    ((filters.sort === "score-desc" || filters.sort === "score-asc") && !hasRegionScores)
+    ((filters.sort === "rating-desc" || filters.sort === "score-desc" || filters.sort === "score-asc") && !hasRegionScores)
     || (filters.sort === "playlist" && !filters.playlist)
     || !filters.sort
   ) ? defaultSort : filters.sort;
@@ -273,6 +282,22 @@ export function App() {
             <span>{t("姊妹项目")}</span>
             <a href={sisterProjectUrl} target="_blank" rel="noopener">{t("1PC · 模拟出勤抽卡与 B50")} <span aria-hidden="true">↗</span></a>
           </div>
+          <div className="sidebar-qq">
+            <span>{t("QQ 反馈群")}</span>
+            <button
+              type="button"
+              className="text-button qq-copy-btn"
+              title={t("点击复制 QQ 反馈群号")}
+              onClick={() => {
+                void navigator.clipboard?.writeText(feedbackQqGroup).then(() => {
+                  setQqCopied(true);
+                  window.setTimeout(() => setQqCopied(false), 2_000);
+                }).catch(() => {});
+              }}
+            >
+              {feedbackQqGroup} · {qqCopied ? t("已复制") : t("复制")}
+            </button>
+          </div>
         </aside>
         <main className="content">
           <div className="page-heading">
@@ -393,10 +418,9 @@ export function App() {
                     {filters.playlist && <option value="playlist">{t("歌单顺序")}</option>}
                     <option value="level-desc">{t("等级 / 定数从高到低")}</option>
                     <option value="level-asc">{t("等级 / 定数从低到高")}</option>
-                    {hasRegionScores && <>
-                      <option value="score-desc">{t("个人成绩（达成率）从高到低")}</option>
-                      <option value="score-asc">{t("个人成绩（达成率）从低到高")}</option>
-                    </>}
+                    <option value="rating-desc" disabled={scoreSortDisabled}>{t("个人 Rating 分从高到低")}{scoreSortSuffix}</option>
+                    <option value="score-desc" disabled={scoreSortDisabled}>{t("个人成绩（达成率）从高到低")}{scoreSortSuffix}</option>
+                    <option value="score-asc" disabled={scoreSortDisabled}>{t("个人成绩（达成率）从低到高")}{scoreSortSuffix}</option>
                     <option value="version-desc">{t("版本从新到旧")}</option>
                     <option value="title-asc">{t("曲名 A → Z")}</option>
                   </select>
