@@ -72,6 +72,10 @@ function setCookie(res, name, secret, maxAge = month) {
   res.appendHeader("Set-Cookie", `${name}=${secret}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secureCookies ? "; Secure" : ""}`);
 }
 
+function setHintCookie(res, value = "1", maxAge = month) {
+  res.appendHeader("Set-Cookie", `mp_signed_in=${value}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secureCookies ? "; Secure" : ""}`);
+}
+
 function accountFor(req) {
   const session = cookie(req, "mp_session");
   if (!session) return null;
@@ -142,6 +146,7 @@ async function authenticate(req, res, registration) {
   const session = newSecret();
   db.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(hash(session), user.id, clock() + month);
   setCookie(res, "mp_session", session);
+  setHintCookie(res, "1");
   json(res, registration ? 201 : 200, { account: { id: user.id, name: user.name }, ...loadCollection(user) });
 }
 
@@ -159,11 +164,20 @@ async function api(req, res, path) {
   if (method === "POST" && path === "/api/register") return authenticate(req, res, true);
   if (method === "POST" && path === "/api/login") return authenticate(req, res, false);
   const account = accountFor(req);
-  if (method === "GET" && path === "/api/account") return json(res, 200, account ? { account, ...loadCollection(account) } : { account: null });
+  if (method === "GET" && path === "/api/account") {
+    const hasHint = /(?:^|;\s*)mp_signed_in=1(?:;|$)/.test(headers.cookie ?? "");
+    if (account) {
+      if (!hasHint) setHintCookie(res, "1");
+      return json(res, 200, { account, ...loadCollection(account) });
+    }
+    if (hasHint) setHintCookie(res, "", 0);
+    return json(res, 200, { account: null });
+  }
   if (method === "POST" && path === "/api/logout") {
     const session = cookie(req, "mp_session");
     if (session) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hash(session));
     setCookie(res, "mp_session", "", 0);
+    setHintCookie(res, "", 0);
     return json(res, 200, {});
   }
   if (method === "DELETE" && path === "/api/account") {
@@ -176,6 +190,7 @@ async function api(req, res, path) {
     if (!timingSafeEqual(verifier, Buffer.from(record.verifier, "hex"))) throw new RequestError(401, "密码有误。");
     db.prepare("DELETE FROM accounts WHERE id = ?").run(account.id);
     setCookie(res, "mp_session", "", 0);
+    setHintCookie(res, "", 0);
     return json(res, 200, {});
   }
   if (method === "PUT" && path === "/api/collection") {

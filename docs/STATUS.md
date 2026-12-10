@@ -210,3 +210,9 @@ Edge 桌面验证了四字标签限制、两区服配色切换和只读分享的
 - 核对 Cloudflare D1 生产库 `maipick`（`af002693-abf7-444b-b7cc-a1b5da081715`）当前容量约 `102 kB`（免费版上限 500 MB）。
 - 本地 `npm run build` 与浏览器实测通过（含未登录置灰状态、导入 3 条成绩按 Rating 与达成率排序差异、置顶/置底、推荐图视觉与复制、QQ 群复制及 393×852 移动端无溢出）。
 - 已合并至 `main`（commit `d21efff`）并推送至 GitHub；已发布至 Cloudflare Pages `maipick-gongfpp`（`https://07c7a081.maipick-gongfpp.pages.dev`）。线上核对 `https://maieat.gongfpp.com` `/`、`/en/`、`/ja/` 均返回 200 且加载最新包 `/assets/index-itUYoUFq.js`（含 QQ 群号 `669444112`），`/api/account` 返回 200 `{"account":null}`，`sitemap.xml` 包含 51 条 URL，不存在路径返回 404。
+
+## 2026-12-10 游客零 `/api/account` 探测优化
+
+- 在 `deploy/cloudflare/api.mjs`、`deploy/cloudflare/pages.js` 与 `server/main.mjs` 中新增非 HttpOnly 的轻量登录标记 Cookie `mp_signed_in=1`（注册/登录写入，退出/注销清除，过期时自动清除）。
+- 在 `src/useCloudCollection.ts` 中加入本地会话标志（`maipick.session.v1`）与 `shouldProbeSession()`：游客无 `mp_signed_in=1`（且无遗留书签）时，页面加载直接跳过 `GET /api/account` 探测，将纯游客首页动态请求降至 `0`。
+- 本地 Node SQLite 服务实测：`curl` 校验注册写入双 Cookie、退出清除双 Cookie、失效 `mp_signed_in=1` 自动清理；浏览器实测纯游客加载和退出登录后刷新均发出 `0` 次 `/api/account` 请求，登录后刷新可正常恢复会话。

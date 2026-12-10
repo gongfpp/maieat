@@ -1,5 +1,7 @@
-function json(value, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+function json(value, status = 200, setCookie) {
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  if (setCookie) headers.set("Set-Cookie", setCookie);
+  return Response.json(value, { status, headers });
 }
 
 function originAllowed(origin, site, edgeOrigin) {
@@ -12,7 +14,9 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       if (request.method === "GET" && url.pathname === "/api/account" &&
           !/(?:^|;\s*)mp_session=[A-Za-z0-9_-]{43}(?:;|$)/.test(request.headers.get("cookie") ?? "")) {
-        return json({ account: null });
+        const hasHint = /(?:^|;\s*)mp_signed_in=1(?:;|$)/.test(request.headers.get("cookie") ?? "");
+        const secure = url.protocol === "https:" ? "; Secure" : "";
+        return json({ account: null }, 200, hasHint ? `mp_signed_in=; Path=/; SameSite=Lax; Max-Age=0${secure}` : undefined);
       }
       const origin = request.headers.get("origin");
       if (request.method !== "GET" && origin && !originAllowed(origin, url.origin, env.EDGE_ORIGIN)) {

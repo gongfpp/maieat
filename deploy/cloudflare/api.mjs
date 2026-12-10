@@ -26,11 +26,20 @@ function sessionCookie(request, name, secret, maxAge = month) {
   return [name, "=", secret, "; Path=/; HttpOnly; SameSite=Lax; Max-Age=", maxAge, secure].join("");
 }
 
+function hintCookie(request, value = "1", maxAge = month) {
+  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  return `mp_signed_in=${value}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
 function json(value, status = 200, setCookie) {
-  const headers = {
+  const headers = new Headers({
     "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
-  };
-  if (setCookie) headers["Set-Cookie"] = setCookie;
+  });
+  if (Array.isArray(setCookie)) {
+    for (const cookieHeader of setCookie) headers.append("Set-Cookie", cookieHeader);
+  } else if (setCookie) {
+    headers.set("Set-Cookie", setCookie);
+  }
   return Response.json(value, { status, headers });
 }
 
@@ -208,7 +217,10 @@ async function authenticate(db, request, registration, input) {
       .bind(clock()).run();
   }
   const collection = registration ? emptyCollection : await loadCollection(db, id);
-  return json({ account: { id, name }, ...collection }, registration ? 201 : 200, sessionCookie(request, "mp_session", session));
+  return json({ account: { id, name }, ...collection }, registration ? 201 : 200, [
+    sessionCookie(request, "mp_session", session),
+    hintCookie(request, "1"),
+  ]);
 }
 
 // Requests for the same address reach the same shard. Store counters across hibernation.
@@ -254,7 +266,10 @@ export class MaiPickApi extends DurableObject {
     }
     if (method === "POST" && path === "/api/logout") {
       if (session) await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(hash(session)).run();
-      return json({}, 200, sessionCookie(request, "mp_session", "", 0));
+      return json({}, 200, [
+        sessionCookie(request, "mp_session", "", 0),
+        hintCookie(request, "", 0),
+      ]);
     }
     const share = path.match(/^\/api\/(share|shares)\/([A-Za-z0-9_-]{43})$/);
     if (method === "GET" && share?.[1] === "share") return readShare(db, share[2]);
@@ -262,7 +277,11 @@ export class MaiPickApi extends DurableObject {
     const account = await getAccount(db, session);
     const accountId = account?.id ?? null;
     if (method === "GET" && path === "/api/account") {
-      return json(account ? { account, ...await loadCollection(db, accountId) } : { account: null });
+      const hasHint = /(?:^|;\s*)mp_signed_in=1(?:;|$)/.test(request.headers.get("cookie") ?? "");
+      if (account) {
+        return json({ account, ...await loadCollection(db, accountId) }, 200, hasHint ? undefined : hintCookie(request, "1"));
+      }
+      return json({ account: null }, 200, hasHint ? hintCookie(request, "", 0) : undefined);
     }
     if (method === "DELETE" && path === "/api/account") {
       if (!accountId) throw new RequestError(401, "请先登录。");
@@ -273,7 +292,10 @@ export class MaiPickApi extends DurableObject {
       const verifier = await derivePassword(textField(input.password, 256), record.salt, 64);
       if (!timingSafeEqual(verifier, Buffer.from(record.verifier, "hex"))) throw new RequestError(401, "密码有误。");
       await db.prepare("DELETE FROM accounts WHERE id = ?").bind(accountId).run();
-      return json({}, 200, sessionCookie(request, "mp_session", "", 0));
+      return json({}, 200, [
+        sessionCookie(request, "mp_session", "", 0),
+        hintCookie(request, "", 0),
+      ]);
     }
     if (method === "PUT" && path === "/api/collection") {
       if (!accountId) throw new RequestError(401, "请先登录。");

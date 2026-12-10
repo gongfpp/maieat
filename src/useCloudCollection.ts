@@ -6,6 +6,7 @@ import { api, ApiError } from "./service";
 import type { Account, AccountResponse, CloudVersion } from "./service";
 
 const bookmarkKey = "maipick.cloud.v1";
+const sessionFlagKey = "maipick.session.v1";
 const emptyCollection: Collection = { entries: [], manualOrder: false, scores: {} };
 interface Link {
   account: Account;
@@ -53,6 +54,26 @@ function saveBookmark(link: Link) {
   }).catch(() => {});
 }
 
+function hasHintCookie() {
+  return typeof document !== "undefined" && /(?:^|;\s*)mp_signed_in=1(?:;|$)/.test(document.cookie);
+}
+
+function readSessionFlag(): string | null {
+  try { return localStorage.getItem(sessionFlagKey); }
+  catch { return null; }
+}
+
+function writeSessionFlag(value: "0" | "1") {
+  try { localStorage.setItem(sessionFlagKey, value); }
+  catch { /* Ignore storage failures in restricted modes. */ }
+}
+
+function shouldProbeSession() {
+  if (hasHintCookie()) return true;
+  if (readSessionFlag() === "0") return false;
+  return Boolean(readBookmark());
+}
+
 export function useCloudCollection(collection: Collection, setCollection: Dispatch<SetStateAction<Collection>>) {
   const [link, setLink] = useState<Link | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -72,9 +93,11 @@ export function useCloudCollection(collection: Collection, setCollection: Dispat
     setError("");
     setSessionUnavailable(false);
     if (!result.account) {
+      writeSessionFlag("0");
       setLink(null);
       return;
     }
+    writeSessionFlag("1");
     const { account, revision } = result;
     const remoteKey = comparable(result.collection);
     let currentKey: string;
@@ -110,6 +133,10 @@ export function useCloudCollection(collection: Collection, setCollection: Dispat
   }, [setCollection]);
 
   useEffect(() => {
+    if (!shouldProbeSession()) {
+      setCheckingSession(false);
+      return;
+    }
     let active = true;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 8_000);
