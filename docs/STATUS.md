@@ -224,3 +224,4 @@ Edge 桌面验证了四字标签限制、两区服配色切换和只读分享的
 - 重构 `src/poster.ts` 为「方案 B · 曲绘沉浸暗色海报风」：新增顶部定数/个人最高 Rt 与均分统计条、每张卡片 128×128 离屏预模糊曲绘底纹、暗色难度霓虹色条与半透明评语玻璃框，并采用瀑布流自适应行高消灭空白留白；全语言推荐图目标分由「鸟+ / 鸟」改为 `SSS+ / SSS`。
 - 在 `src/PosterPanel.tsx`、`src/styles.css` 与 `src/locales.ts` 中新增可选「按等级分组」复选框（默认关闭，开启后按等级降序展示色带分组头并在组内自动撑满列宽），并同步更新 FAQ 中的 `SSS+/SSS` 文案。
 - `npm run build` 通过；本地 `http://127.0.0.1:8792/` 浏览器实测确认成品示例弹窗正常、5 首混合等级（Lv.11 → Lv.14 → Lv.13+）严格按勾选顺序进入「编辑清单」、默认关闭「按等级分组」与开启「按等级分组」分别导出 `964×595` 与 `964×859` PNG，人工检视两张导出的原图均排版饱满且无跨分带伪影。
+- 已合入 `main`（`200ac85`）并推送至 GitHub；已部署至 Cloudflare Pages `maipick-gongfpp`（`https://eab9268f.maipick-gongfpp.pages.dev`）。线上 `https://maieat.gongfpp.com/` 实测 `/`、`/en/`、`/ja/` 均返回 `HTTP 200`，线上静态包 `/assets/index-K9QdB6ZY.js` 已含 `按等级分组`、`groupByLevel`、`SSS+ ` 且已无 `鸟+`，`/api/account` 返回 `HTTP 200` `{"account":null}`。
