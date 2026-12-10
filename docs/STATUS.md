@@ -216,3 +216,4 @@ Edge 桌面验证了四字标签限制、两区服配色切换和只读分享的
 - 在 `deploy/cloudflare/api.mjs`、`deploy/cloudflare/pages.js` 与 `server/main.mjs` 中新增非 HttpOnly 的轻量登录标记 Cookie `mp_signed_in=1`（注册/登录写入，退出/注销清除，过期时自动清除）。
 - 在 `src/useCloudCollection.ts` 中加入本地会话标志（`maipick.session.v1`）与 `shouldProbeSession()`：游客无 `mp_signed_in=1`（且无遗留书签）时，页面加载直接跳过 `GET /api/account` 探测，将纯游客首页动态请求降至 `0`。
 - 本地 Node SQLite 服务实测：`curl` 校验注册写入双 Cookie、退出清除双 Cookie、失效 `mp_signed_in=1` 自动清理；浏览器实测纯游客加载和退出登录后刷新均发出 `0` 次 `/api/account` 请求，登录后刷新可正常恢复会话。
+- 已合入 `main`（`dcae418`）并部署至 Cloudflare Worker `maipick-api`（Version ID: `5f4e5192-dd74-4118-9d3c-7b77cd0ccd6b`）与 Pages `maipick-gongfpp`（`https://69f6706a.maipick-gongfpp.pages.dev`）；线上 `https://maieat.gongfpp.com/` 实测首页 `HTTP 200`、静态资源含 `mp_signed_in`、`GET /api/account` 返回 `{"account":null}` 且携带失效 `mp_signed_in=1` 时自动下发 `Max-Age=0` 清除。
