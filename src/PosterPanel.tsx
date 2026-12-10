@@ -47,6 +47,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [includeScores, setIncludeScores] = useState(true);
+  const [groupByLevel, setGroupByLevel] = useState(false);
   const defaultTitle = accountName
     ? t("{name} 推荐你吃这些歌！", { name: accountName })
     : t("推荐你吃这些歌！");
@@ -82,6 +83,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       void createPoster(group.region, group.entries, controller.signal, {
         title: debouncedTitle,
         scores: includeScores ? scores : undefined,
+        groupByLevel,
       }).then((poster) => {
         if (controller.signal.aborted) return;
         const url = URL.createObjectURL(poster.file);
@@ -92,7 +94,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       });
     }
     return () => { controller.abort(); urls.forEach(URL.revokeObjectURL); };
-  }, [groups, debouncedTitle, includeScores, scores]);
+  }, [groups, debouncedTitle, includeScores, groupByLevel, scores]);
 
   async function copyImage() {
     if (!poster || busy) return;
@@ -162,16 +164,26 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
           onChange={(event) => updateCustomTitle(event.target.value)}
         />
       </div>
-      {hasAnyScore && (
+      <div className="poster-options">
         <label className="status-filter poster-score-toggle">
           <input
             type="checkbox"
-            checked={includeScores}
-            onChange={(event) => setIncludeScores(event.target.checked)}
+            checked={groupByLevel}
+            onChange={(event) => setGroupByLevel(event.target.checked)}
           />
-          {t("在推荐图中显示个人成绩")}
+          {t("按等级分组")}
         </label>
-      )}
+        {hasAnyScore && (
+          <label className="status-filter poster-score-toggle">
+            <input
+              type="checkbox"
+              checked={includeScores}
+              onChange={(event) => setIncludeScores(event.target.checked)}
+            />
+            {t("在推荐图中显示个人成绩")}
+          </label>
+        )}
+      </div>
       {groups.length > 1 && <div className="task-actions" aria-label={t("区服")}>
         {groups.map((group) => <button type="button" className="button poster-region" key={group.region}
           aria-pressed={region === group.region} onClick={() => {

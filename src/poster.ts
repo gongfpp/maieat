@@ -1,76 +1,128 @@
-import { displayTitle, regions, types } from "./catalog";
+import { displayTitle, levelRank, regions, types } from "./catalog";
 import type { Region } from "./catalog";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
-import { locale, t } from "./i18n";
+import { t } from "./i18n";
+import { jacketUrl } from "./jackets";
 import { encodePng } from "./png";
 import { achievementRank, chartRating, targetRatings } from "./rating";
 import { posterDomain, siteName } from "./site";
-import { jacketUrl } from "./jackets";
 
 const face = '"Microsoft YaHei UI", "PingFang SC", "Hiragino Sans", sans-serif';
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const margin = 32;
-const gap = 14;
-const headerHeight = 148;
-const footerHeight = 98;
-const cardWidth = 424;
-const insetLeft = 18;
-const insetRight = 14;
-const insetTop = 14;
-const jacketSize = 96;
+const margin = 26;
+const gap = 12;
+const insetLeft = 16;
+const insetRight = 13;
+const insetTop = 13;
+const insetBottom = 13;
+const jacketSize = 76;
 const textOffset = insetLeft + jacketSize + 12;
-const textWidth = cardWidth - textOffset - insetRight;
-const boxWidth = cardWidth - insetLeft - insetRight;
-const noteWidth = boxWidth - 24;
 
-const titleFont = `700 21px ${face}`;
-const pillFont = `700 13px ${face}`;
-const versionFont = `600 13px ${face}`;
-const statFont = `650 14px ${face}`;
-const scoreFont = `750 13.5px ${face}`;
-const commentFont = `400 18.5px ${face}`;
-const tagFont = `700 15.5px ${face}`;
+const titleFont = `750 18px ${face}`;
+const pillFont = `750 12.5px ${face}`;
+const typePillFont = `700 12px ${face}`;
+const statFont = `650 13px ${face}`;
+const scoreFont = `800 12.5px ${face}`;
+const commentFont = `400 16px ${face}`;
+const tagFont = `700 13.5px ${face}`;
+const summaryPillFont = `700 13px ${face}`;
 
 const themes = {
   cn: {
-    top: "#cdeee9",
-    bottom: "#f5e4cc",
-    accent: "#146b60",
-    detail: "#fed582",
-    ink: "#1a3833",
-    border: "#75b7a8",
-    badge: "#d2efdc",
-    statBg: "#edf8f3",
-    statBorder: "#c5e4d6",
+    pageStops: ["#0f1a20", "#192534", "#211a31"] as const,
+    headerStops: ["#16272e", "#1f3b41", "#2c2745"] as const,
+    headerBorder: "#3c5f68",
+    strip: "#ffdb73",
+    subtitle: "#9ee3d0",
+    statPillBg: "#0f1d22",
+    statPillBorder: "#355862",
+    statPillInk: "#e4f7f1",
+    scorePillBg: "#0f1d22",
+    scorePillBorder: "#4e4268",
+    scorePillInk: "#ffdb73",
+    placeholderBg: "#1a2f36",
+    placeholderInk: "#8ed4c2",
+    footerBorder: "#2c4650",
+    footerInk: "#93b6b0",
   },
   jp: {
-    top: "#e5e3fa",
-    bottom: "#dedff7",
-    accent: "#4d3990",
-    detail: "#e8b9f0",
-    ink: "#392a59",
-    border: "#aaa0d1",
-    badge: "#e5d9fc",
-    statBg: "#f2effc",
-    statBorder: "#d7cef0",
+    pageStops: ["#141226", "#1e1b38", "#241936"] as const,
+    headerStops: ["#1c1933", "#27224a", "#332047"] as const,
+    headerBorder: "#53487a",
+    strip: "#f4b9ff",
+    subtitle: "#d3c2ff",
+    statPillBg: "#141229",
+    statPillBorder: "#4b4373",
+    statPillInk: "#ece8ff",
+    scorePillBg: "#141229",
+    scorePillBorder: "#5a4573",
+    scorePillInk: "#f4b9ff",
+    placeholderBg: "#262047",
+    placeholderInk: "#d3c2ff",
+    footerBorder: "#3b325c",
+    footerInk: "#b6add6",
   },
 };
 type Theme = typeof themes[Region];
 
 interface DifficultyPalette {
-  ink: string;
-  bg: string;
   badge: string;
+  neon: string;
   border: string;
+  pillBg: string;
+  pillBorder: string;
+  pillInk: string;
 }
 
 const difficultyPalettes: Record<string, DifficultyPalette> = {
-  "0": { ink: "#1e6b3a", bg: "#d7f4dc", badge: "#278748", border: "#8ccca0" },
-  "1": { ink: "#8f520d", bg: "#fff0cf", badge: "#d4831b", border: "#e3ba70" },
-  "2": { ink: "#a82947", bg: "#fde1e5", badge: "#d94563", border: "#eaa0af" },
-  "3": { ink: "#6133a0", bg: "#eee2fc", badge: "#8348c9", border: "#c0a1e6" },
-  "4": { ink: "#572f96", bg: "#f4edff", badge: "#9c6fe0", border: "#b896e8" },
-  party: { ink: "#254e7c", bg: "#dcebfa", badge: "#3872b4", border: "#95bce3" },
+  "0": {
+    badge: "#22944c",
+    neon: "#4ade80",
+    border: "rgba(74, 222, 128, 0.44)",
+    pillBg: "rgba(74, 222, 128, 0.20)",
+    pillBorder: "rgba(74, 222, 128, 0.48)",
+    pillInk: "#dcfce7",
+  },
+  "1": {
+    badge: "#c97814",
+    neon: "#fbbf24",
+    border: "rgba(251, 191, 36, 0.44)",
+    pillBg: "rgba(251, 191, 36, 0.20)",
+    pillBorder: "rgba(251, 191, 36, 0.48)",
+    pillInk: "#fef3c7",
+  },
+  "2": {
+    badge: "#d94563",
+    neon: "#ff6b8b",
+    border: "rgba(255, 107, 139, 0.44)",
+    pillBg: "rgba(255, 107, 139, 0.20)",
+    pillBorder: "rgba(255, 107, 139, 0.48)",
+    pillInk: "#ffe4ea",
+  },
+  "3": {
+    badge: "#7e44c7",
+    neon: "#b47cff",
+    border: "rgba(180, 124, 255, 0.44)",
+    pillBg: "rgba(180, 124, 255, 0.20)",
+    pillBorder: "rgba(180, 124, 255, 0.48)",
+    pillInk: "#f4ebff",
+  },
+  "4": {
+    badge: "#935cd6",
+    neon: "#d8b4fe",
+    border: "rgba(216, 180, 254, 0.46)",
+    pillBg: "rgba(216, 180, 254, 0.20)",
+    pillBorder: "rgba(216, 180, 254, 0.50)",
+    pillInk: "#faf5ff",
+  },
+  party: {
+    badge: "#2d6fb8",
+    neon: "#60a5fa",
+    border: "rgba(96, 165, 250, 0.44)",
+    pillBg: "rgba(96, 165, 250, 0.20)",
+    pillBorder: "rgba(96, 165, 250, 0.48)",
+    pillInk: "#e0f2fe",
+  },
 };
 
 function paletteFor(difficultyIndex: number | null): DifficultyPalette {
@@ -78,32 +130,57 @@ function paletteFor(difficultyIndex: number | null): DifficultyPalette {
 }
 
 interface Label { text: string; left: number; top: number }
+
 interface Card {
   entry: CollectionEntry;
+  width: number;
   palette: DifficultyPalette;
   title: string[];
-  version: string[];
   diffPill: string;
   diffPillWidth: number;
   typePill: string;
   typePillWidth: number;
   targetText: string;
-  targetWidth: number;
-  scoreText: string;
-  scoreWidth: number;
-  statStacked: boolean;
+  scoreMain: string;
+  scoreMainWidth: number;
+  scoreRt: string;
+  scoreRtWidth: number;
+  scorePillWidth: number;
   zone1Height: number;
-  zone2Height: number;
   comment: string[];
   labels: Label[];
   zone3Height: number;
   height: number;
 }
-interface Row { cards: Card[]; top: number; height: number }
+
+interface PlacedCard {
+  x: number;
+  y: number;
+  card: Card;
+}
+
+interface GroupHeader {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label: string;
+  countText: string;
+  palette: DifficultyPalette;
+}
+
+interface HeaderPill {
+  text: string;
+  width: number;
+  bg: string;
+  border: string;
+  ink: string;
+}
 
 export interface PosterOptions {
   title?: string;
   scores?: Record<string, ScoreSnapshot>;
+  groupByLevel?: boolean;
 }
 
 export interface PosterImage {
@@ -129,224 +206,316 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
   return lines;
 }
 
-function labelLayout(context: CanvasRenderingContext2D, tags: string[]) {
+function labelLayout(context: CanvasRenderingContext2D, tags: string[], noteWidth: number) {
   context.font = tagFont;
   let left = 0;
   let top = 0;
   return tags.flatMap((tag) => wrap(context, "#" + tag, noteWidth).map((text) => {
     const width = Math.ceil(context.measureText(text).width);
-    if (left + width > noteWidth) {
-      top += 22;
+    if (left > 0 && left + width > noteWidth) {
+      top += 20;
       left = 0;
     }
     const label = { text, left, top };
-    left += width + 12;
+    left += width + 10;
     return label;
   }));
 }
 
-function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, score?: ScoreSnapshot): Card {
+function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, cardWidth: number, score?: ScoreSnapshot): Card {
+  const textWidth = cardWidth - textOffset - insetRight;
+  const boxWidth = cardWidth - insetLeft - insetRight;
+  const noteWidth = boxWidth - 20;
   const palette = paletteFor(entry.difficultyIndex);
+
   context.font = titleFont;
   const title = wrap(context, displayTitle(entry.title), textWidth - 62);
-  context.font = versionFont;
-  const version = wrap(context, entry.version ?? "", jacketSize);
 
   context.font = pillFont;
   const diffPill = `${entry.difficulty} · Lv. ${entry.level ?? "—"}`;
   const diffPillWidth = Math.ceil(context.measureText(diffPill).width) + 14;
+
+  context.font = typePillFont;
   const typePill = t(types[entry.type]);
   const typePillWidth = Math.ceil(context.measureText(typePill).width) + 12;
 
   const targets = targetRatings(entry.constant);
-  const targetText = targets
-    ? (locale === "zh" ? `鸟+ ${targets.sssPlus} · 鸟 ${targets.sss}` : `SSS+ ${targets.sssPlus} · SSS ${targets.sss}`)
-    : "";
-  context.font = statFont;
-  const targetWidth = targetText ? Math.ceil(context.measureText(targetText).width) : 0;
+  const targetText = targets ? `SSS+ ${targets.sssPlus} · SSS ${targets.sss}` : "";
 
-  let scoreText = "";
-  let scoreWidth = 0;
+  let scoreMain = "";
+  let scoreMainWidth = 0;
+  let scoreRt = "";
+  let scoreRtWidth = 0;
+  let scorePillWidth = 0;
   if (score) {
     const rt = chartRating(entry.constant, score.achievement);
     const rank = achievementRank(score.achievement);
-    const prefix = locale === "zh" ? "我的 " : "";
-    scoreText = `${prefix}${score.achievement.toFixed(2)}% (${rank})${rt !== null ? ` · Rt ${rt}` : ""}`;
+    const prefix = localeScorePrefix();
+    scoreMain = `${prefix}${score.achievement.toFixed(2)}% (${rank})`;
     context.font = scoreFont;
-    scoreWidth = Math.ceil(context.measureText(scoreText).width) + 14;
+    scoreMainWidth = Math.ceil(context.measureText(scoreMain).width);
+    if (rt !== null) {
+      scoreRt = `Rt ${rt}`;
+      scoreRtWidth = Math.ceil(context.measureText(scoreRt).width);
+    }
+    scorePillWidth = Math.min(textWidth, scoreMainWidth + (scoreRt ? 8 + scoreRtWidth : 0) + 16);
   }
 
-  const statStacked = Boolean(targetText && scoreText && targetWidth + scoreWidth + 28 > boxWidth);
-  const zone2Height = (!targetText && !scoreText) ? 0 : statStacked ? 62 : 34;
+  let rightColBottom = insetTop + Math.max(24, title.length * 23) + 6 + 22;
+  if (targetText) rightColBottom += 19;
+  if (scoreMain) rightColBottom += 30;
+  const zone1Height = Math.max(insetTop + jacketSize, rightColBottom);
 
   context.font = commentFont;
   const comment = wrap(context, entry.comment, noteWidth);
-  const labels = labelLayout(context, entry.tags);
+  const labels = labelLayout(context, entry.tags, noteWidth);
   const hasNote = comment.length > 0 || labels.length > 0;
-  const noteInnerHeight = (comment.length ? comment.length * 25 : 0)
-    + (comment.length && labels.length ? 6 : 0)
-    + (labels.length ? labels[labels.length - 1].top + 21 : 0);
-  const zone3Height = hasNote ? noteInnerHeight + 18 : 0;
+  const noteInnerHeight = (comment.length ? comment.length * 22 : 0)
+    + (comment.length && labels.length ? 5 : 0)
+    + (labels.length ? labels[labels.length - 1].top + 18 : 0);
+  const zone3Height = hasNote ? noteInnerHeight + 14 : 0;
 
-  const leftColBottom = insetTop + jacketSize + (version.length ? 4 + version.length * 16 : 0);
-  const rightColBottom = insetTop + 4 + title.length * 26 + 6 + 24;
-  const zone1Height = Math.max(leftColBottom, rightColBottom);
-  const totalHeight = zone1Height
-    + (zone2Height ? 10 + zone2Height : 0)
-    + (zone3Height ? 8 + zone3Height : 0)
-    + 14;
+  const height = zone1Height
+    + (zone3Height ? 10 + zone3Height : 0)
+    + insetBottom;
 
   return {
     entry,
+    width: cardWidth,
     palette,
     title,
-    version,
     diffPill,
     diffPillWidth,
     typePill,
     typePillWidth,
     targetText,
-    targetWidth,
-    scoreText,
-    scoreWidth,
-    statStacked,
+    scoreMain,
+    scoreMainWidth,
+    scoreRt,
+    scoreRtWidth,
+    scorePillWidth,
     zone1Height,
-    zone2Height,
     comment,
     labels,
     zone3Height,
-    height: totalHeight,
+    height,
   };
 }
 
-function rounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, fill: string) {
+function localeScorePrefix() {
+  return document.documentElement.lang.startsWith("zh") ? "我的 " : "";
+}
+
+function rounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, fill: string | CanvasGradient) {
   context.beginPath();
   context.roundRect(x, y, w, h, radius);
   context.fillStyle = fill;
   context.fill();
 }
 
+function strokeRounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, stroke: string, lineWidth = 1) {
+  context.beginPath();
+  context.roundRect(x, y, w, h, radius);
+  context.strokeStyle = stroke;
+  context.lineWidth = lineWidth;
+  context.stroke();
+}
+
 function lines(context: CanvasRenderingContext2D, text: string[], x: number, y: number, step: number) {
   for (const [index, line] of text.entries()) context.fillText(line, x, y + step * index);
 }
 
-function drawJacket(context: CanvasRenderingContext2D, theme: Theme, title: string, x: number, y: number, image?: HTMLImageElement) {
-  rounded(context, x, y, jacketSize, jacketSize, 9, theme.badge);
-  if (!image) {
-    context.font = `700 32px ${face}`;
-    context.fillStyle = theme.accent;
-    context.textAlign = "center";
-    context.fillText(Array.from(title.trim())[0] ?? "♪", x + jacketSize / 2, y + 60);
-    context.textAlign = "left";
-    return;
-  }
+function buildBlurredBackdrop(image: HTMLImageElement): HTMLCanvasElement | undefined {
+  const size = 128;
+  const offscreen = document.createElement("canvas");
+  offscreen.width = size;
+  offscreen.height = size;
+  const ctx = offscreen.getContext("2d");
+  if (!ctx) return undefined;
+  ctx.fillStyle = "#151d24";
+  ctx.fillRect(0, 0, size, size);
   const side = Math.min(image.naturalWidth, image.naturalHeight);
-  context.save();
-  context.clip();
-  context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, x, y, jacketSize, jacketSize);
-  context.restore();
+  if (!side) return undefined;
+  const sx = (image.naturalWidth - side) / 2;
+  const sy = (image.naturalHeight - side) / 2;
+  if ("filter" in ctx && typeof ctx.filter === "string") {
+    ctx.filter = "blur(9px) saturate(1.28)";
+    ctx.drawImage(image, sx, sy, side, side, -18, -18, size + 36, size + 36);
+    ctx.filter = "none";
+  } else {
+    const tiny = document.createElement("canvas");
+    tiny.width = 18;
+    tiny.height = 18;
+    const tinyCtx = tiny.getContext("2d");
+    if (tinyCtx) {
+      tinyCtx.drawImage(image, sx, sy, side, side, 0, 0, 18, 18);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(tiny, -10, -10, size + 20, size + 20);
+    }
+  }
+  return offscreen;
 }
 
-function paintCard(context: CanvasRenderingContext2D, theme: Theme, card: Card, x: number, y: number, height: number, image?: HTMLImageElement) {
+function drawJacket(context: CanvasRenderingContext2D, theme: Theme, title: string, x: number, y: number, image?: HTMLImageElement) {
+  rounded(context, x, y, jacketSize, jacketSize, 9, theme.placeholderBg);
+  if (image) {
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    context.save();
+    context.beginPath();
+    context.roundRect(x, y, jacketSize, jacketSize, 9);
+    context.clip();
+    context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, x, y, jacketSize, jacketSize);
+    context.restore();
+  } else {
+    context.font = `700 28px ${face}`;
+    context.fillStyle = theme.placeholderInk;
+    context.textAlign = "center";
+    context.fillText(Array.from(title.trim())[0] ?? "♪", x + jacketSize / 2, y + 48);
+    context.textAlign = "left";
+  }
+  strokeRounded(context, x, y, jacketSize, jacketSize, 9, "rgba(255, 255, 255, 0.22)", 1.25);
+}
+
+function paintCard(
+  context: CanvasRenderingContext2D,
+  theme: Theme,
+  placed: PlacedCard,
+  image?: HTMLImageElement,
+  backdrop?: HTMLCanvasElement,
+) {
+  const { x, y, card } = placed;
   const { palette } = card;
-  rounded(context, x, y, cardWidth, height, 13, "#ffffff");
+  const width = card.width;
+  const height = card.height;
+  const boxWidth = width - insetLeft - insetRight;
+
   context.save();
   context.beginPath();
-  context.roundRect(x, y, cardWidth, height, 13);
+  context.roundRect(x, y, width, height, 13);
   context.clip();
-  context.fillStyle = palette.badge;
-  context.fillRect(x, y, 6, height);
+
+  context.fillStyle = "#151d24";
+  context.fillRect(x, y, width, height);
+
+  if (backdrop) {
+    const scale = Math.max(width / backdrop.width, height / backdrop.height);
+    const drawW = backdrop.width * scale;
+    const drawH = backdrop.height * scale;
+    const drawX = x + (width - drawW) / 2;
+    const drawY = y + (height - drawH) / 2;
+    context.save();
+    context.globalAlpha = 0.40;
+    context.drawImage(backdrop, drawX, drawY, drawW, drawH);
+    context.restore();
+  }
+
+  const overlay = context.createLinearGradient(x, y, x + width, y + height);
+  overlay.addColorStop(0, "rgba(14, 22, 28, 0.88)");
+  overlay.addColorStop(1, "rgba(22, 28, 40, 0.78)");
+  context.fillStyle = overlay;
+  context.fillRect(x, y, width, height);
+
+  context.fillStyle = palette.neon;
+  context.fillRect(x, y, 5, height);
   context.restore();
-  context.beginPath();
-  context.roundRect(x, y, cardWidth, height, 13);
-  context.strokeStyle = palette.border;
-  context.lineWidth = 1.25;
-  context.stroke();
+
+  strokeRounded(context, x, y, width, height, 13, palette.border, 1.25);
 
   drawJacket(context, theme, card.entry.title, x + insetLeft, y + insetTop, image);
 
   const left = x + textOffset;
   context.font = titleFont;
-  context.fillStyle = theme.ink;
-  lines(context, card.title, left, y + insetTop + 21, 26);
-
-  rounded(context, x + cardWidth - insetRight - 54, y + insetTop, 54, 27, 7, palette.badge);
-  context.textAlign = "center";
-  context.font = `750 17px ${face}`;
   context.fillStyle = "#ffffff";
-  context.fillText(card.entry.constant?.toFixed(1) ?? "—", x + cardWidth - insetRight - 27, y + insetTop + 20);
+  context.textAlign = "left";
+  lines(context, card.title, left, y + insetTop + 18, 23);
 
-  if (card.version.length) {
-    context.font = versionFont;
-    context.fillStyle = theme.accent;
-    lines(context, card.version, x + insetLeft + jacketSize / 2, y + insetTop + jacketSize + 15, 16);
-  }
+  rounded(context, x + width - insetRight - 54, y + insetTop, 54, 27, 7, palette.badge);
+  context.textAlign = "center";
+  context.font = `800 16.5px ${face}`;
+  context.fillStyle = "#ffffff";
+  context.fillText(card.entry.constant?.toFixed(1) ?? "—", x + width - insetRight - 27, y + insetTop + 19.5);
   context.textAlign = "left";
 
-  const pillY = y + insetTop + 4 + card.title.length * 26 + 5;
-  rounded(context, left, pillY, card.diffPillWidth, 23, 6, palette.bg);
+  const pillY = y + insetTop + Math.max(24, card.title.length * 23) + 6;
+  rounded(context, left, pillY, card.diffPillWidth, 22, 6, palette.pillBg);
+  strokeRounded(context, left, pillY, card.diffPillWidth, 22, 6, palette.pillBorder, 1);
   context.font = pillFont;
-  context.fillStyle = palette.ink;
-  context.fillText(card.diffPill, left + 7, pillY + 16);
+  context.fillStyle = palette.pillInk;
+  context.fillText(card.diffPill, left + 7, pillY + 15.5);
 
   const typeX = left + card.diffPillWidth + 6;
-  rounded(context, typeX, pillY, card.typePillWidth, 23, 6, "#eef6f2");
-  context.fillStyle = "#2b5b4d";
-  context.fillText(card.typePill, typeX + 6, pillY + 16);
+  rounded(context, typeX, pillY, card.typePillWidth, 22, 6, "rgba(255, 255, 255, 0.10)");
+  strokeRounded(context, typeX, pillY, card.typePillWidth, 22, 6, "rgba(255, 255, 255, 0.16)", 1);
+  context.font = typePillFont;
+  context.fillStyle = "#cfe9e2";
+  context.fillText(card.typePill, typeX + 6, pillY + 15.5);
 
-  let cursorY = y + card.zone1Height + 10;
+  let infoY = pillY + 22;
+  if (card.targetText) {
+    context.font = statFont;
+    context.fillStyle = "#9ad9c8";
+    context.fillText(card.targetText, left, infoY + 16);
+    infoY += 19;
+  }
 
-  if (card.zone2Height > 0) {
-    rounded(context, x + insetLeft, cursorY, boxWidth, card.zone2Height, 8, theme.statBg);
-    context.beginPath();
-    context.roundRect(x + insetLeft, cursorY, boxWidth, card.zone2Height, 8);
-    context.strokeStyle = theme.statBorder;
-    context.lineWidth = 1;
-    context.stroke();
-
-    if (card.targetText) {
-      context.font = statFont;
-      context.fillStyle = theme.ink;
-      context.fillText(card.targetText, x + insetLeft + 10, cursorY + 22);
+  if (card.scoreMain) {
+    const scoreY = infoY + 6;
+    rounded(context, left, scoreY, card.scorePillWidth, 24, 6, "rgba(16, 133, 96, 0.35)");
+    strokeRounded(context, left, scoreY, card.scorePillWidth, 24, 6, "rgba(80, 227, 178, 0.45)", 1);
+    context.font = scoreFont;
+    context.fillStyle = "#8cf5cf";
+    context.fillText(card.scoreMain, left + 8, scoreY + 16.5);
+    if (card.scoreRt) {
+      context.fillStyle = "#ffdb73";
+      context.fillText(card.scoreRt, left + 8 + card.scoreMainWidth + 8, scoreY + 16.5);
     }
-
-    if (card.scoreText) {
-      const scoreY = card.statStacked ? cursorY + 32 : cursorY + 5;
-      const scoreX = card.statStacked || !card.targetText
-        ? x + insetLeft + 10
-        : x + cardWidth - insetRight - 10 - card.scoreWidth;
-      rounded(context, scoreX, scoreY, card.scoreWidth, 24, 6, "#d3f2e1");
-      context.font = scoreFont;
-      context.fillStyle = "#0b5e45";
-      context.fillText(card.scoreText, scoreX + 7, scoreY + 17);
-    }
-
-    cursorY += card.zone2Height + 8;
   }
 
   if (card.zone3Height > 0) {
-    rounded(context, x + insetLeft, cursorY, boxWidth, card.zone3Height, 8, "#fdf8ec");
-    context.beginPath();
-    context.roundRect(x + insetLeft, cursorY, boxWidth, card.zone3Height, 8);
-    context.strokeStyle = "#ead9ab";
-    context.lineWidth = 1;
-    context.stroke();
+    const noteTop = y + card.zone1Height + 10;
+    rounded(context, x + insetLeft, noteTop, boxWidth, card.zone3Height, 8, "rgba(255, 255, 255, 0.08)");
+    strokeRounded(context, x + insetLeft, noteTop, boxWidth, card.zone3Height, 8, "rgba(255, 255, 255, 0.13)", 1);
 
-    let noteY = cursorY + 9;
+    let cursorY = noteTop + 7;
     if (card.comment.length) {
       context.font = commentFont;
-      context.fillStyle = theme.ink;
-      lines(context, card.comment, x + insetLeft + 12, noteY + 18, 25);
-      noteY += card.comment.length * 25 + 6;
+      context.fillStyle = "#edf5f3";
+      lines(context, card.comment, x + insetLeft + 10, cursorY + 16, 22);
+      cursorY += card.comment.length * 22 + 5;
     }
     if (card.labels.length) {
       context.font = tagFont;
-      context.fillStyle = theme.accent;
+      context.fillStyle = "#ffdb73";
       for (const label of card.labels) {
-        context.fillText(label.text, x + insetLeft + 12 + label.left, noteY + 15 + label.top);
+        context.fillText(label.text, x + insetLeft + 10 + label.left, cursorY + 13 + label.top);
       }
     }
   }
+}
+
+function paintGroupHeader(context: CanvasRenderingContext2D, theme: Theme, group: GroupHeader) {
+  context.save();
+  context.beginPath();
+  context.roundRect(group.x, group.y, group.width, group.height, 9);
+  context.clip();
+  context.fillStyle = "rgba(255, 255, 255, 0.07)";
+  context.fillRect(group.x, group.y, group.width, group.height);
+  context.fillStyle = group.palette.badge;
+  context.fillRect(group.x, group.y, 5, group.height);
+  context.restore();
+
+  strokeRounded(context, group.x, group.y, group.width, group.height, 9, group.palette.border, 1);
+
+  context.font = `800 16px ${face}`;
+  context.fillStyle = "#ffffff";
+  context.textAlign = "left";
+  context.fillText(group.label, group.x + 16, group.y + 23.5);
+
+  context.font = `650 13.5px ${face}`;
+  context.fillStyle = theme.subtitle;
+  context.textAlign = "right";
+  context.fillText(group.countText, group.x + group.width - 14, group.y + 23);
+  context.textAlign = "left";
 }
 
 function loadJacket(url: string, signal: AbortSignal) {
@@ -368,6 +537,60 @@ function loadJacket(url: string, signal: AbortSignal) {
   });
 }
 
+function buildHeaderPills(
+  context: CanvasRenderingContext2D,
+  theme: Theme,
+  entries: CollectionEntry[],
+  scores?: Record<string, ScoreSnapshot>,
+): HeaderPill[] {
+  const pills: HeaderPill[] = [];
+  const constants = entries.flatMap((entry) => entry.constant !== null ? [entry.constant] : []);
+  if (constants.length) {
+    const min = Math.min(...constants);
+    const max = Math.max(...constants);
+    const text = min === max
+      ? t("定数 {value}", { value: min.toFixed(1) })
+      : t("定数 {min} – {max}", { min: min.toFixed(1), max: max.toFixed(1) });
+    context.font = summaryPillFont;
+    pills.push({
+      text,
+      width: Math.ceil(context.measureText(text).width) + 20,
+      bg: theme.statPillBg,
+      border: theme.statPillBorder,
+      ink: theme.statPillInk,
+    });
+  }
+
+  if (scores) {
+    let matchedCount = 0;
+    let sumAchievement = 0;
+    let maxRating: number | null = null;
+    for (const entry of entries) {
+      const score = scores[entry.key];
+      if (!score) continue;
+      matchedCount += 1;
+      sumAchievement += score.achievement;
+      const rt = chartRating(entry.constant, score.achievement);
+      if (rt !== null) maxRating = maxRating === null ? rt : Math.max(maxRating, rt);
+    }
+    if (matchedCount > 0) {
+      const avg = (sumAchievement / matchedCount).toFixed(2);
+      const text = maxRating !== null
+        ? t("最高 Rt {max} · 均分 {avg}%", { max: maxRating, avg })
+        : t("均分 {avg}%", { avg });
+      context.font = summaryPillFont;
+      pills.push({
+        text,
+        width: Math.ceil(context.measureText(text).width) + 20,
+        bg: theme.scorePillBg,
+        border: theme.scorePillBorder,
+        ink: theme.scorePillInk,
+      });
+    }
+  }
+  return pills;
+}
+
 export async function createPoster(
   region: Region,
   entries: CollectionEntry[],
@@ -379,96 +602,205 @@ export async function createPoster(
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
   if (!context || !entries.length) throw new Error("无法生成推荐图。");
+
   const resolved = typeof options === "string" ? { title: options } : (options ?? {});
-  const heading = (resolved.title ?? "").trim() || "推荐你吃这些歌！";
+  const heading = (resolved.title ?? "").trim() || t("推荐你吃这些歌！");
   const scores = resolved.scores;
+  const groupByLevel = Boolean(resolved.groupByLevel);
   const count = entries.length;
-  const columns = count === 1 ? 1 : count <= 6 ? 2 : count <= 15 ? 3 : count <= 24 ? 4 : Math.min(9, Math.max(5, Math.ceil(Math.sqrt(count / 3))));
-  const width = columns * cardWidth + (columns - 1) * gap + margin * 2;
+  const columns = count === 1 ? 1 : count <= 8 ? 2 : count <= 18 ? 3 : count <= 32 ? 4 : Math.min(6, Math.ceil(Math.sqrt(count / 3)));
+  const baseCardWidth = columns === 1 ? 540 : 450;
+  const innerWidth = columns * baseCardWidth + (columns - 1) * gap;
+  const width = innerWidth + margin * 2;
   const theme = themes[region];
-  const rows: Row[] = [];
-  let top = headerHeight;
-  for (let index = 0; index < count; index += columns) {
-    const cards = entries.slice(index, index + columns).map((entry) => measureCard(context, entry, scores?.[entry.key]));
-    const height = Math.max(...cards.map((card) => card.height));
-    rows.push({ cards, top, height });
-    top += height + gap;
+
+  const headerPills = buildHeaderPills(context, theme, entries, scores);
+  const pillsTotalWidth = headerPills.reduce((sum, pill) => sum + pill.width, 0) + Math.max(0, headerPills.length - 1) * 8;
+  const stackHeaderPills = headerPills.length > 0 && (columns === 1 || innerWidth - 58 - pillsTotalWidth - 20 < 280);
+  const headerBoxHeight = stackHeaderPills ? 124 : 90;
+  const headerTop = margin;
+  const headerBottom = headerTop + headerBoxHeight;
+  const contentTop = headerBottom + 16;
+
+  const placedCards: PlacedCard[] = [];
+  const groupHeaders: GroupHeader[] = [];
+
+  const placeMasonry = (groupEntries: CollectionEntry[], startTop: number, colCount: number, colWidth: number) => {
+    const colTops = new Array<number>(colCount).fill(startTop);
+    for (const entry of groupEntries) {
+      let bestCol = 0;
+      for (let col = 1; col < colCount; col += 1) {
+        if (colTops[col] < colTops[bestCol]) bestCol = col;
+      }
+      const card = measureCard(context, entry, colWidth, scores?.[entry.key]);
+      placedCards.push({
+        x: margin + bestCol * (colWidth + gap),
+        y: colTops[bestCol],
+        card,
+      });
+      colTops[bestCol] += card.height + gap;
+    }
+    return Math.max(...colTops) - gap;
+  };
+
+  let cursorY = contentTop;
+  let cardsBottom = contentTop;
+  if (groupByLevel) {
+    const levelBuckets = new Map<string, CollectionEntry[]>();
+    for (const entry of entries) {
+      const levelKey = entry.level ?? "";
+      const bucket = levelBuckets.get(levelKey);
+      if (bucket) bucket.push(entry);
+      else levelBuckets.set(levelKey, [entry]);
+    }
+    const sortedGroups = [...levelBuckets.entries()].sort(
+      ([a], [b]) => levelRank(b || null) - levelRank(a || null),
+    );
+    for (const [levelKey, groupEntries] of sortedGroups) {
+      const groupPalette = paletteFor(groupEntries[0]?.difficultyIndex ?? null);
+      groupHeaders.push({
+        x: margin,
+        y: cursorY,
+        width: innerWidth,
+        height: 36,
+        label: levelKey ? `Lv. ${levelKey}` : t("未定级"),
+        countText: t("{count} 张谱面", { count: groupEntries.length }),
+        palette: groupPalette,
+      });
+      cursorY += 36 + 10;
+      const groupCols = Math.min(columns, groupEntries.length);
+      const groupColWidth = Math.floor((innerWidth - (groupCols - 1) * gap) / groupCols);
+      cardsBottom = placeMasonry(groupEntries, cursorY, groupCols, groupColWidth);
+      cursorY = cardsBottom + 18;
+    }
+  } else {
+    cardsBottom = placeMasonry(entries, cursorY, columns, baseCardWidth);
   }
-  const height = top + footerHeight;
+  const footerHeight = 64;
+  const height = cardsBottom + footerHeight;
+
   const jackets = new Map<string, Promise<HTMLImageElement | undefined>>();
-  let firstRow = 0;
+  const blurredBackdrops = new Map<string, HTMLCanvasElement | undefined>();
 
   const file = await encodePng(width, height, async (bandTop, bandHeight) => {
-    while (firstRow < rows.length && rows[firstRow].top + rows[firstRow].height <= bandTop) firstRow += 1;
-    const visible: Row[] = [];
-    for (let index = firstRow; index < rows.length && rows[index].top < bandTop + bandHeight; index += 1) visible.push(rows[index]);
+    const bandBottom = bandTop + bandHeight;
+    const visibleCards = placedCards.filter(
+      ({ y, card }) => y + card.height > bandTop && y < bandBottom,
+    );
+    const visibleHeaders = groupHeaders.filter(
+      (header) => header.y + header.height > bandTop && header.y < bandBottom,
+    );
+
     const images = new Map<string, HTMLImageElement | undefined>();
     const urls = new Set<string>();
-    for (const row of visible) {
-      for (const { entry } of row.cards) {
-        const url = jacketUrl(entry);
-        if (url) urls.add(url);
-      }
+    for (const { card } of visibleCards) {
+      const url = jacketUrl(card.entry);
+      if (url) urls.add(url);
     }
     await Promise.all([...urls].map(async (url) => {
-      const image = jackets.get(url) ?? loadJacket(url, signal);
+      const pending = jackets.get(url) ?? loadJacket(url, signal);
       jackets.delete(url);
-      jackets.set(url, image);
-      images.set(url, await image);
+      jackets.set(url, pending);
+      const image = await pending;
+      images.set(url, image);
+      if (image && !blurredBackdrops.has(url)) {
+        blurredBackdrops.set(url, buildBlurredBackdrop(image));
+      }
     }));
     if (jackets.size > 90) {
       for (const url of jackets.keys()) {
         if (jackets.size <= 90) break;
         jackets.delete(url);
+        blurredBackdrops.delete(url);
       }
     }
+
     canvas.width = width;
     canvas.height = bandHeight;
     context.translate(0, -bandTop);
+
     const background = context.createLinearGradient(0, 0, width, height);
-    background.addColorStop(0, theme.top);
-    background.addColorStop(1, theme.bottom);
+    background.addColorStop(0, theme.pageStops[0]);
+    background.addColorStop(0.55, theme.pageStops[1]);
+    background.addColorStop(1, theme.pageStops[2]);
     context.fillStyle = background;
     context.fillRect(0, bandTop, width, bandHeight);
-    if (bandTop === 0) {
-      context.fillStyle = theme.accent;
-      context.fillRect(0, 0, width, 10);
-      rounded(context, margin, 26, width - margin * 2, 100, 15, "#ffffff");
-      rounded(context, margin + 20, 47, 6, 56, 3, theme.detail);
-      context.fillStyle = theme.ink;
-      const maxTitleWidth = width - margin * 2 - 58;
-      let headingSize = 34;
+
+    if (bandTop < headerBottom) {
+      const headerGradient = context.createLinearGradient(margin, headerTop, width - margin, headerBottom);
+      headerGradient.addColorStop(0, theme.headerStops[0]);
+      headerGradient.addColorStop(0.6, theme.headerStops[1]);
+      headerGradient.addColorStop(1, theme.headerStops[2]);
+      rounded(context, margin, headerTop, innerWidth, headerBoxHeight, 14, headerGradient);
+      strokeRounded(context, margin, headerTop, innerWidth, headerBoxHeight, 14, theme.headerBorder, 1.25);
+
+      rounded(context, margin + 18, headerTop + 19, 5, 50, 3, theme.strip);
+
+      const titleX = margin + 36;
+      const maxTitleWidth = stackHeaderPills
+        ? innerWidth - 54
+        : innerWidth - 54 - (pillsTotalWidth > 0 ? pillsTotalWidth + 20 : 0);
+      let headingSize = 27;
       context.font = `800 ${headingSize}px ${face}`;
-      while (headingSize > 20 && context.measureText(heading).width > maxTitleWidth) {
-        headingSize -= 2;
+      while (headingSize > 18 && context.measureText(heading).width > maxTitleWidth) {
+        headingSize -= 1;
         context.font = `800 ${headingSize}px ${face}`;
       }
-      context.fillText(heading, margin + 39, 71, maxTitleWidth);
-      context.font = `650 19px ${face}`;
-      context.fillStyle = theme.accent;
-      context.fillText(`${t(regions[region])} · ${t("{count} 张谱面", { count })}`, margin + 39, 101);
-    }
-    for (const row of visible) {
-      for (const [column, card] of row.cards.entries()) {
-        const url = jacketUrl(card.entry);
-        paintCard(context, theme, card, margin + column * (cardWidth + gap), row.top, row.height, url ? images.get(url) : undefined);
+      context.fillStyle = "#ffffff";
+      context.textAlign = "left";
+      context.fillText(heading, titleX, headerTop + 44, maxTitleWidth);
+
+      context.font = `600 14px ${face}`;
+      context.fillStyle = theme.subtitle;
+      context.fillText(`${t(regions[region])} · ${t("{count} 张谱面", { count })} · ${posterDomain}`, titleX, headerTop + 68, maxTitleWidth);
+
+      if (headerPills.length > 0) {
+        let pillX = stackHeaderPills ? titleX : width - margin - 16 - pillsTotalWidth;
+        const pillY = stackHeaderPills ? headerTop + 82 : headerTop + 31;
+        context.font = summaryPillFont;
+        for (const pill of headerPills) {
+          rounded(context, pillX, pillY, pill.width, 28, 8, pill.bg);
+          strokeRounded(context, pillX, pillY, pill.width, 28, 8, pill.border, 1);
+          context.fillStyle = pill.ink;
+          context.fillText(pill.text, pillX + 10, pillY + 18.5);
+          pillX += pill.width + 8;
+        }
       }
     }
-    if (bandTop + bandHeight > top) {
-      context.strokeStyle = theme.border;
-      context.beginPath();
-      context.moveTo(margin, top + 8);
-      context.lineTo(width - margin, top + 8);
-      context.stroke();
-      context.textAlign = "center";
-      context.font = `650 22px ${face}`;
-      context.fillStyle = theme.ink;
-      context.fillText(posterDomain, width / 2, top + 43);
-      context.font = `400 16px ${face}`;
-      context.fillStyle = "#686872";
-      context.fillText(t("由 {site} 生成", { site: siteName }), width / 2, top + 68);
+
+    for (const header of visibleHeaders) {
+      paintGroupHeader(context, theme, header);
     }
+
+    for (const placed of visibleCards) {
+      const url = jacketUrl(placed.card.entry);
+      paintCard(
+        context,
+        theme,
+        placed,
+        url ? images.get(url) : undefined,
+        url ? blurredBackdrops.get(url) : undefined,
+      );
+    }
+
+    if (bandBottom > cardsBottom + 8) {
+      const footerLineY = cardsBottom + 16;
+      context.strokeStyle = theme.footerBorder;
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(margin, footerLineY);
+      context.lineTo(width - margin, footerLineY);
+      context.stroke();
+
+      context.textAlign = "center";
+      context.font = `650 14.5px ${face}`;
+      context.fillStyle = theme.footerInk;
+      context.fillText(`${posterDomain} · ${t("由 {site} 生成", { site: siteName })}`, width / 2, footerLineY + 28);
+      context.textAlign = "left";
+    }
+
     return context.getImageData(0, 0, width, bandHeight);
   }, signal);
+
   return { region, file: new File([file], `${siteName}-${region}.png`, { type: file.type }), width, height };
 }

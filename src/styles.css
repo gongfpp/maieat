@@ -648,6 +648,7 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   background: #fcfffd;
   color: #203c35;
 }
+.poster-options { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-block: 2px; }
 .poster-score-toggle { margin-block: 2px; }
 .feedback-qq-box {
   display: flex;

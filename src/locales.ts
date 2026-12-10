@@ -72,7 +72,7 @@ export const homeCopies: Record<Locale, {
         },
         {
           q: "导入落雪或水鱼成绩后有什么用？支持按个人成绩排序吗？",
-          a: "导入成绩后，曲库卡片右下角和清单编辑条目会显示你的个人达成率与单曲 Rating 分，并在排序下拉框中解锁「个人 Rating 分从高到低」以及「个人成绩（达成率）从高到低 / 从低到高」。生成 PNG 推荐图时默认携带个人成绩与定数对应的鸟/鸟加 Rating 分（可手动取消勾选），但不会覆盖你的推荐理由、标签与排序，也不会出现在公开只读分享链接里。",
+          a: "导入成绩后，曲库卡片右下角和清单编辑条目会显示你的个人达成率与单曲 Rating 分，并在排序下拉框中解锁「个人 Rating 分从高到低」以及「个人成绩（达成率）从高到低 / 从低到高」。生成 PNG 推荐图时默认携带个人成绩与定数对应的 SSS+/SSS Rating 分（可手动取消勾选），但不会覆盖你的推荐理由、标签与排序，也不会出现在公开只读分享链接里。",
         },
         {
           q: "导出的 PNG 推荐图标题可以修改吗？",
@@ -459,6 +459,12 @@ const en: Record<string, string> = {
   "复制群号": "Copy group ID",
   "已复制 QQ 反馈群号 {group}。": "Copied QQ group {group}.",
   "复制失败，请手动输入 QQ 群号：{group}": "Copy failed. Please enter QQ group manually: {group}",
+  "按等级分组": "Group by level",
+  "定数 {min} – {max}": "Const {min} – {max}",
+  "定数 {value}": "Const {value}",
+  "最高 Rt {max} · 均分 {avg}%": "Top Rt {max} · Avg {avg}%",
+  "均分 {avg}%": "Avg {avg}%",
+  "未定级": "Unrated",
 };
 
 const ja: Record<string, string> = {
@@ -743,6 +749,12 @@ const ja: Record<string, string> = {
   "复制群号": "番号をコピー",
   "已复制 QQ 反馈群号 {group}。": "QQ グループ番号 {group} をコピーしました。",
   "复制失败，请手动输入 QQ 群号：{group}": "コピーに失敗しました。手動で入力してください：{group}",
+  "按等级分组": "レベル別にグループ化",
+  "定数 {min} – {max}": "定数 {min} – {max}",
+  "定数 {value}": "定数 {value}",
+  "最高 Rt {max} · 均分 {avg}%": "最高 Rt {max} · 平均 {avg}%",
+  "均分 {avg}%": "平均 {avg}%",
+  "未定级": "レベル未定",
 };
 
 export const messages: Record<Locale, Record<string, string>> = { zh: {}, en, ja };

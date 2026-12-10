@@ -1,4 +1,3 @@
-import { compareCharts } from "./catalog";
 import type { ChartEntry } from "./catalog";
 import { t } from "./i18n";
 import { siteName } from "./site";
@@ -59,7 +58,6 @@ export function toggleChart(collection: Collection, chart: ChartEntry): Collecti
     level: chart.level, constant: chart.constant, version: chart.version, comment: "", tags: [],
   };
   const entries = [...collection.entries, entry];
-  if (!collection.manualOrder) entries.sort(compareCharts);
   return { ...collection, entries };
 }
 

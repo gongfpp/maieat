@@ -217,3 +217,10 @@ Edge 桌面验证了四字标签限制、两区服配色切换和只读分享的
 - 在 `src/useCloudCollection.ts` 中加入本地会话标志（`maipick.session.v1`）与 `shouldProbeSession()`：游客无 `mp_signed_in=1`（且无遗留书签）时，页面加载直接跳过 `GET /api/account` 探测，将纯游客首页动态请求降至 `0`。
 - 本地 Node SQLite 服务实测：`curl` 校验注册写入双 Cookie、退出清除双 Cookie、失效 `mp_signed_in=1` 自动清理；浏览器实测纯游客加载和退出登录后刷新均发出 `0` 次 `/api/account` 请求，登录后刷新可正常恢复会话。
 - 已合入 `main`（`dcae418`）并部署至 Cloudflare Worker `maipick-api`（Version ID: `5f4e5192-dd74-4118-9d3c-7b77cd0ccd6b`）与 Pages `maipick-gongfpp`（`https://69f6706a.maipick-gongfpp.pages.dev`）；线上 `https://maieat.gongfpp.com/` 实测首页 `HTTP 200`、静态资源含 `mp_signed_in`、`GET /api/account` 返回 `{"account":null}` 且携带失效 `mp_signed_in=1` 时自动下发 `Max-Age=0` 清除。
+
+## 2026-12-11 推荐图方案 B 曲绘沉浸暗色风、SSS+/SSS 与可选按等级分组
+
+- 在 `src/collection.ts` 的 `toggleChart` 中移除 `!manualOrder` 自动排序，新建与追加清单默认严格保持用户勾选顺序。
+- 重构 `src/poster.ts` 为「方案 B · 曲绘沉浸暗色海报风」：新增顶部定数/个人最高 Rt 与均分统计条、每张卡片 128×128 离屏预模糊曲绘底纹、暗色难度霓虹色条与半透明评语玻璃框，并采用瀑布流自适应行高消灭空白留白；全语言推荐图目标分由「鸟+ / 鸟」改为 `SSS+ / SSS`。
+- 在 `src/PosterPanel.tsx`、`src/styles.css` 与 `src/locales.ts` 中新增可选「按等级分组」复选框（默认关闭，开启后按等级降序展示色带分组头并在组内自动撑满列宽），并同步更新 FAQ 中的 `SSS+/SSS` 文案。
+- `npm run build` 通过；本地 `http://127.0.0.1:8792/` 浏览器实测确认成品示例弹窗正常、5 首混合等级（Lv.11 → Lv.14 → Lv.13+）严格按勾选顺序进入「编辑清单」、默认关闭「按等级分组」与开启「按等级分组」分别导出 `964×595` 与 `964×859` PNG，人工检视两张导出的原图均排版饱满且无跨分带伪影。
