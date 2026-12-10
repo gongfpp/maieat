@@ -209,3 +209,4 @@ Edge 桌面验证了四字标签限制、两区服配色切换和只读分享的
 - 意见反馈弹窗与左侧栏新增 QQ 反馈群 `669444112` 及一键复制群号按钮。
 - 核对 Cloudflare D1 生产库 `maipick`（`af002693-abf7-444b-b7cc-a1b5da081715`）当前容量约 `102 kB`（免费版上限 500 MB）。
 - 本地 `npm run build` 与浏览器实测通过（含未登录置灰状态、导入 3 条成绩按 Rating 与达成率排序差异、置顶/置底、推荐图视觉与复制、QQ 群复制及 393×852 移动端无溢出）。
+- 已合并至 `main`（commit `d21efff`）并推送至 GitHub；已发布至 Cloudflare Pages `maipick-gongfpp`（`https://07c7a081.maipick-gongfpp.pages.dev`）。线上核对 `https://maieat.gongfpp.com` `/`、`/en/`、`/ja/` 均返回 200 且加载最新包 `/assets/index-itUYoUFq.js`（含 QQ 群号 `669444112`），`/api/account` 返回 200 `{"account":null}`，`sitemap.xml` 包含 51 条 URL，不存在路径返回 404。
