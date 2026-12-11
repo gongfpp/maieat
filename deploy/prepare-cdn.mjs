@@ -34,6 +34,9 @@ export function onRequest(context) {
     "/assets/*",
     "  Cache-Control: public, max-age=31536000, immutable",
     "",
+    "/catalog/*",
+    "  Cache-Control: public, max-age=3600, stale-while-revalidate=86400",
+    "",
   ].join("\n"));
   await writeFile(resolve(output, "_routes.json"), JSON.stringify({
     version: 1, include: ["/api/*", "/s/*"], exclude: [],
