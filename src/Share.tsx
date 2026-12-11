@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { trackEvent } from "./analytics";
 import { displayTitle, regions, types } from "./catalog";
 import type { CollectionEntry } from "./collection";
 import { Jacket } from "./Jacket";
@@ -42,6 +43,7 @@ export function SharePanel({ entries }: { entries: CollectionEntry[] }) {
         const { id, url, createdAt } = await publishShare(entries);
         setLinks((current) => ({ ...current, [id]: url }));
         setRecords((current) => [{ id, createdAt }, ...current]);
+        trackEvent("share_link_create", { count: entries.length });
         setNotice(t("分享链接已生成。"));
       })}>{t("生成只读链接")}</button>
       {notice && <p role="status">{notice}</p>}
@@ -52,13 +54,14 @@ export function SharePanel({ entries }: { entries: CollectionEntry[] }) {
             onFocus={(event) => event.currentTarget.select()} />}
           <div className="task-actions">
             {links[id] && <button type="button" className="button" onClick={async () => {
-              try { await navigator.clipboard.writeText(links[id]); setNotice(t("链接已复制。")); }
+              try { await navigator.clipboard.writeText(links[id]); trackEvent("share_link_copy"); setNotice(t("链接已复制。")); }
               catch { setNotice(t("请选择链接后手动复制。")); }
             }}>{t("复制链接")}</button>}
             {revoking === id ? (
               <>
                 <button type="button" className="button danger" disabled={busy} onClick={() => void run(async () => {
                   await api(`shares/${id}`, "DELETE");
+                  trackEvent("share_link_revoke");
                   forgetShare(id);
                   setLinks(({ [id]: _, ...rest }) => rest);
                   setRecords((current) => current.filter((record) => record.id !== id));

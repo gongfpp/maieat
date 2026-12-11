@@ -24,7 +24,17 @@ export function onRequest(context) {
 `);
   await writeFile(resolve(output, "package.json"), JSON.stringify({ name: "maieat", private: true, type: "module" }));
 } else {
-  await writeFile(resolve(output, "_headers"), "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n");
+  await writeFile(resolve(output, "_headers"), [
+    "/*",
+    "  X-Content-Type-Options: nosniff",
+    "  X-Frame-Options: SAMEORIGIN",
+    "  Referrer-Policy: strict-origin-when-cross-origin",
+    "  Permissions-Policy: camera=(), microphone=(), geolocation=()",
+    "",
+    "/assets/*",
+    "  Cache-Control: public, max-age=31536000, immutable",
+    "",
+  ].join("\n"));
   await writeFile(resolve(output, "_routes.json"), JSON.stringify({
     version: 1, include: ["/api/*", "/s/*"], exclude: [],
   }));

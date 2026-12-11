@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { trackEvent } from "./analytics";
 import type { Region } from "./catalog";
 import { t } from "./i18n";
 import { feedbackIssueUrl, feedbackQqGroup } from "./site";
@@ -41,6 +42,7 @@ export function FeedbackWidget({ region }: { region: Region }) {
     try {
       await navigator.clipboard.writeText(feedbackQqGroup);
       setQqCopied(true);
+      trackEvent("feedback_qq_copy", { placement: "dialog" });
       setNotice(t("已复制 QQ 反馈群号 {group}。", { group: feedbackQqGroup }));
     } catch {
       setNotice(t("复制失败，请手动输入 QQ 群号：{group}", { group: feedbackQqGroup }));
@@ -76,6 +78,7 @@ export function FeedbackWidget({ region }: { region: Region }) {
     url.searchParams.set("title", title);
     url.searchParams.set("body", body);
     window.open(url.toString(), "_blank", "noopener,noreferrer");
+    trackEvent("feedback_github_open", { category });
     setNotice(t("已打开 GitHub 提交页；如未登录 GitHub，也可复制反馈内容发给作者。"));
   }
 
@@ -83,6 +86,7 @@ export function FeedbackWidget({ region }: { region: Region }) {
     if (!message.trim()) return;
     try {
       await navigator.clipboard.writeText(formatFeedback());
+      trackEvent("feedback_copy", { category });
       setNotice(t("已复制反馈内容，可直接发送给作者。"));
     } catch {
       setNotice(t("复制失败，请手动选中下方内容或前往 GitHub 提交。"));
@@ -96,7 +100,10 @@ export function FeedbackWidget({ region }: { region: Region }) {
         className="feedback-fab"
         aria-label={t("意见反馈")}
         title={t("意见反馈")}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          trackEvent("feedback_open", { region });
+        }}
       >
         <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M2.5 3.5h11v7.5H6.5l-3 2.5v-2.5h-1z" />

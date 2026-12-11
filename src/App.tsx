@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { trackEvent } from "./analytics";
 import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, normalizeQuery, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
 import { mergeScores, moveChart, readCollection, removeChart, saveCollection, toggleChart } from "./collection";
@@ -107,6 +108,7 @@ export function App() {
   );
   const [exampleOpen, setExampleOpen] = useState(false);
   const [qqCopied, setQqCopied] = useState(false);
+  const firstSelectTracked = useRef(false);
   const cloud = useCloudCollection(collection, setCollection);
   const catalog = catalogs[region];
   const copy = homeCopy(locale);
@@ -200,10 +202,18 @@ export function App() {
 
   function selectRegion(value: Region) {
     if (value === region) return;
+    trackEvent("region_switch", { region: value });
     setRegion(value);
     setFailedRegion(undefined);
     setFilters({ ...emptyFilters, query: filters.query });
     selectGenre(allGenres);
+  }
+
+  function openDrawer(mode: DrawerMode) {
+    setDrawerMode(mode);
+    if (mode === "poster") trackEvent("poster_open", { region, count: collection.entries.length });
+    else if (mode === "import") trackEvent("score_import_open", { region });
+    else if (mode === "account") trackEvent("account_panel_open");
   }
 
   function changePage(value: number) {
@@ -245,13 +255,13 @@ export function App() {
               className="button header-utility"
               type="button"
               title={t("导入落雪或水鱼成绩，在曲库和清单中对照个人达成率")}
-              onClick={() => setDrawerMode("import")}
+              onClick={() => openDrawer("import")}
             >{t("导入成绩")}</button>
             <button
               className="button header-utility"
               type="button"
               title={t("登录后可跨设备同步推荐清单与成绩，不登录也可直接使用")}
-              onClick={() => setDrawerMode("account")}
+              onClick={() => openDrawer("account")}
             >
               {cloud.account ? t("云端同步") : t("账号")}
             </button>
@@ -291,6 +301,7 @@ export function App() {
               onClick={() => {
                 void navigator.clipboard?.writeText(feedbackQqGroup).then(() => {
                   setQqCopied(true);
+                  trackEvent("feedback_qq_copy", { placement: "sidebar" });
                   window.setTimeout(() => setQqCopied(false), 2_000);
                 }).catch(() => {});
               }}
@@ -325,7 +336,10 @@ export function App() {
                     type="button"
                     className="example-trigger"
                     disabled={!entries.length}
-                    onClick={() => setExampleOpen(true)}
+                    onClick={() => {
+                      setExampleOpen(true);
+                      trackEvent("example_poster_open", { region });
+                    }}
                   >{t("看成品示例")}</button>
                 </div>
                 <nav className="home-links" aria-label={t("选谱与导入指南")}>
@@ -429,7 +443,13 @@ export function App() {
               {listed.length ? (
                 <div className="chart-grid">
                   {listed.map((entry) => <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} score={collection.scores[entry.key]}
-                    onToggle={() => setCollection((current) => toggleChart(current, entry))} />)}
+                    onToggle={() => {
+                      if (!firstSelectTracked.current && !selectedKeys.has(entry.key)) {
+                        firstSelectTracked.current = true;
+                        trackEvent("chart_first_select", { region });
+                      }
+                      setCollection((current) => toggleChart(current, entry));
+                    }} />)}
                 </div>
               ) : <p className="notice">{t("没有符合条件的谱面。")}</p>}
               {lastPage > 1 && (
@@ -497,13 +517,13 @@ export function App() {
             </div>
           )}
           <div className="collection-bar-actions">
-            <button className="button" type="button" onClick={() => setDrawerMode("entries")}>{t("编辑清单")}</button>
+            <button className="button" type="button" onClick={() => openDrawer("entries")}>{t("编辑清单")}</button>
             <button
               className="button primary"
               type="button"
               disabled={!collection.entries.length}
               title={collection.entries.length ? t("生成 PNG 推荐长图") : t("请先勾选至少 1 张谱面")}
-              onClick={() => setDrawerMode("poster")}
+              onClick={() => openDrawer("poster")}
             >{t("生成推荐图")} <span aria-hidden="true">↗</span></button>
           </div>
         </div>

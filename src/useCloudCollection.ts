@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
+import { trackEvent } from "./analytics";
 import { mergeScores } from "./collection";
 import type { Collection } from "./collection";
 import { api, ApiError } from "./service";
@@ -190,7 +191,10 @@ export function useCloudCollection(collection: Collection, setCollection: Dispat
 
   async function authenticate(kind: "login" | "register", name: string, password: string) {
     setBusy(true);
-    try { await connect(await api<AccountResponse>(kind, "POST", { name, password })); }
+    try {
+      await connect(await api<AccountResponse>(kind, "POST", { name, password }));
+      trackEvent(kind === "register" ? "account_register" : "account_login");
+    }
     finally { setBusy(false); }
   }
 

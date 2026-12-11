@@ -357,14 +357,42 @@
   }
 
   let timer = 0;
+  let trackTimer = 0;
+  let lastTrackedKey = "";
+
+  function scheduleSearchTrack() {
+    clearTimeout(trackTimer);
+    const q = normalize(input.value);
+    if (!q || !ready) return;
+    trackTimer = setTimeout(() => {
+      const key = `${regionSelect.value}|${statusSelect.value}|${q}`;
+      if (key === lastTrackedKey) return;
+      lastTrackedKey = key;
+      try {
+        window.pvuv?.track?.("song_check_search", {
+          region: regionSelect.value,
+          status: statusSelect.value,
+          has_result: filtered.length > 0,
+          result_count: filtered.length,
+        });
+      } catch {
+        // Ignore analytics errors when blocked.
+      }
+    }, 800);
+  }
+
   input.addEventListener("input", () => {
     clearTimeout(timer);
-    timer = setTimeout(apply, 150);
+    timer = setTimeout(() => {
+      apply();
+      scheduleSearchTrack();
+    }, 150);
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     clearTimeout(timer);
     apply();
+    scheduleSearchTrack();
   });
   regionSelect.addEventListener("change", apply);
   statusSelect.addEventListener("change", apply);

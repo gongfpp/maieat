@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { trackEvent } from "./analytics";
 import { displayTitle, regions, types } from "./catalog";
 import type { ChartEntry, Region } from "./catalog";
 import { locale, localeMeta, t } from "./i18n";
@@ -95,9 +96,11 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
       const { chart, score } = matches[index];
       if (chart && score && (scores[chart.key]?.achievement ?? -1) < score.achievement) scores[chart.key] = score;
     }
+    const importedCount = Object.keys(scores).length;
     onImport(scores);
+    trackEvent("score_import_confirm", { source, region, count: importedCount });
     clearPreview();
-    setFeedback(t("已导入 {count} 张谱面的成绩。", { count: Object.keys(scores).length }));
+    setFeedback(t("已导入 {count} 张谱面的成绩。", { count: importedCount }));
   }
 
   return (

@@ -299,6 +299,7 @@ export class MaiPickApi extends DurableObject {
     }
     if (method === "PUT" && path === "/api/collection") {
       if (!accountId) throw new RequestError(401, "请先登录。");
+      this.rateLimit(request, "collection", 30);
       return saveCollection(db, accountId, request);
     }
     if (method === "POST" && path === "/api/shares") {

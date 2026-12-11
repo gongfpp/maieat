@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { trackEvent } from "./analytics";
 import { regions } from "./catalog";
 import type { Region } from "./catalog";
 import { downloadFile } from "./collection";
@@ -104,6 +105,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
         try {
           await navigator.clipboard.write([new ClipboardItem({ "image/png": poster.file })]);
+          trackEvent("poster_copy", { region: poster.region, count: groups.find((g) => g.region === poster.region)?.entries.length ?? 0, group_by_level: groupByLevel, include_scores: includeScores });
           setNotice(t("图片已复制，粘贴到聊天窗口即可发送。"));
           return;
         } catch {
@@ -125,6 +127,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       if (navigator.share && navigator.canShare?.({ files })) {
         try {
           await navigator.share({ title: `${siteName} ${t("谱面推荐")}`, files });
+          trackEvent("poster_share", { region: poster.region, count: groups.find((g) => g.region === poster.region)?.entries.length ?? 0, method: "web_share", group_by_level: groupByLevel, include_scores: includeScores });
           return;
         } catch (error) {
           if ((error as Error).name === "AbortError") return;
@@ -133,6 +136,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
         try {
           await navigator.clipboard.write([new ClipboardItem({ "image/png": poster.file })]);
+          trackEvent("poster_share", { region: poster.region, count: groups.find((g) => g.region === poster.region)?.entries.length ?? 0, method: "clipboard", group_by_level: groupByLevel, include_scores: includeScores });
           setNotice(t("图片已复制，粘贴到聊天窗口即可发送。"));
           return;
         } catch {
@@ -140,6 +144,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
         }
       }
       downloadFile(poster.file, poster.file.name);
+      trackEvent("poster_share", { region: poster.region, count: groups.find((g) => g.region === poster.region)?.entries.length ?? 0, method: "download", group_by_level: groupByLevel, include_scores: includeScores });
       setNotice(t("已下载 PNG，可将图片发给朋友。"));
     } finally {
       setBusy(false);
@@ -192,7 +197,11 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       </div>}
       <div className="task-actions">
         <button type="button" className="button primary" disabled={!poster}
-          onClick={() => { if (poster) downloadFile(poster.file, poster.file.name); }}>{t("下载图片")}</button>
+          onClick={() => {
+            if (!poster) return;
+            downloadFile(poster.file, poster.file.name);
+            trackEvent("poster_download", { region: poster.region, count: groups.find((g) => g.region === poster.region)?.entries.length ?? 0, group_by_level: groupByLevel, include_scores: includeScores });
+          }}>{t("下载图片")}</button>
         <button type="button" className="button" disabled={!poster || busy} onClick={() => void copyImage()}>{t("复制图片")}</button>
         <button type="button" className="button" disabled={!poster || busy} onClick={() => void share()}>{t("分享图片")}</button>
       </div>

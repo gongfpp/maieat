@@ -195,6 +195,7 @@ async function api(req, res, path) {
   }
   if (method === "PUT" && path === "/api/collection") {
     if (!account) throw new RequestError(401, "请先登录。");
+    rateLimit(req, "collection", 30);
     const input = await body(req);
     const collection = cleanCollection(input.collection);
     const current = loadCollection(account);
