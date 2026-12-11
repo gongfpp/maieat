@@ -15,6 +15,16 @@ const homeSlogans = {
   en: "Make maimai score-farming posters for friends",
   ja: "maimai 稼ぎ譜面画像を作って友だちに共有",
 };
+const homeRegionLabels = {
+  zh: "国服曲库",
+  en: "Mainland China catalog",
+  ja: "中国版 曲庫",
+};
+const homeLoadingLabels = {
+  zh: "正在加载国服曲库…",
+  en: "Loading Mainland China catalog…",
+  ja: "中国版 曲庫を読み込み中…",
+};
 
 function homeSchema(home: string, code: Locale) {
   const copy = homeCopy(code);
@@ -59,7 +69,7 @@ function homeResources(code: Locale) {
   const faqHtml = '<section class="home-faq" aria-labelledby="home-faq-title">' +
     '<h2 id="home-faq-title">' + escapeHtml(faq.heading) + "</h2>" +
     '<div class="faq-list">' + faq.items.map(({ q, a }) =>
-      '<details open><summary>' + escapeHtml(q) + "</summary><p>" + escapeHtml(a) + "</p></details>",
+      '<details><summary>' + escapeHtml(q) + "</summary><p>" + escapeHtml(a) + "</p></details>",
     ).join("") + "</div></section>";
   return resourcesHtml + faqHtml;
 }
@@ -95,8 +105,12 @@ export default defineConfig(({ mode }) => {
       .replace(`<link rel="canonical" href="${home}">`,
         `<link rel="canonical" href="${new URL(localeMeta[code].homePath, home).href}">`)
       .replace(`<h1>${escapeHtml(zh.heading)}</h1>`, `<h1>${escapeHtml(copy.heading)}</h1>`)
-      .replace(`<span class="region-label">${homeSlogans.zh}</span>`,
-        `<span class="region-label">${homeSlogans[code]}</span>`)
+      .replace(`<span class="fb-slogan">${homeSlogans.zh}</span>`,
+        `<span class="fb-slogan">${homeSlogans[code]}</span>`)
+      .replace(`<span class="region-label">${homeRegionLabels.zh}</span>`,
+        `<span class="region-label">${homeRegionLabels[code]}</span>`)
+      .replace(`<p class="fb-status" role="status">${homeLoadingLabels.zh}</p>`,
+        `<p class="fb-status" role="status">${homeLoadingLabels[code]}</p>`)
       .replace(homeSchema(home, "zh"), () => homeSchema(home, code))
       .replace(`<p class="home-summary">${escapeHtml(zh.summary)}</p>`,
         `<p class="home-summary">${escapeHtml(copy.summary)}</p>`)

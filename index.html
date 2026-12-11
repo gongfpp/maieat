@@ -6,20 +6,66 @@
     <meta name="theme-color" content="#e2f7eb" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="description" content="{{HOME_DESCRIPTION}}" />
+    <link rel="preload" href="/catalog/cn.json" as="fetch" crossorigin />
     <script defer src="https://www.pvuv.ai/f.js" data-site="QUBi3FTS" data-api="https://in.pvuv.ai" data-spa="true"></script>
     <link rel="icon" type="image/png" href="/icon.png" />
     <title>{{HOME_HEADING}} | maieat</title>
+    <style>
+      body{margin:0;background:linear-gradient(134deg,#def6f4 0%,#f4fbf2 44%,#edf8fa 100%);color:#203b35;font:14px/1.5 "Inter","Microsoft YaHei UI","PingFang SC",sans-serif}
+      .fb-top{height:66px;border-bottom:1px solid #cee5da;background:linear-gradient(108deg,#16443b 0%,#17634f 62%,#1d6e6a 100%);color:#f4fff8;display:flex;align-items:center}
+      .fb-top-in{width:100%;max-width:1480px;margin:auto;padding:0 32px;display:flex;align-items:center;gap:10px}
+      .fb-brand{display:grid;gap:3px;line-height:1}
+      .fb-brand strong{font-size:24px;font-weight:800;letter-spacing:-.05em}
+      .fb-brand span{color:#ffdb73;font-size:11px;font-weight:600}
+      .fb-shell{max-width:1200px;margin:28px auto 80px;padding:0 24px}
+      .fb-hero{padding:18px 22px;border:1px solid #b5dfce;border-radius:14px;background:linear-gradient(108deg,#d1f3e1,#eaf8de 56%,#cfeeed)}
+      .fb-hero .region-label{color:#116b58;font-size:12px;font-weight:700}
+      .fb-hero h1{margin:4px 0 0;font-size:clamp(24px,3vw,34px);line-height:1.22;letter-spacing:-.04em}
+      .fb-hero .home-summary{max-width:66ch;margin:8px 0 0;color:#345f51;line-height:1.6}
+      .fb-hero .home-links{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px}
+      .fb-hero .home-links a{color:#2b6e5b;font-weight:600;text-underline-offset:3px}
+      .fb-loading{margin-top:18px;display:grid;gap:12px}
+      .fb-status{margin:0;color:#507268;font-size:13px}
+      .fb-filters{height:112px;border:1px solid #cee5da;border-radius:12px;background:#f5fcf7}
+      .fb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-height:560px}
+      .fb-card{height:88px;border:1px solid #cee5da;border-radius:10px;background:linear-gradient(90deg,#ffffff 25%,#eef8f3 50%,#ffffff 75%);background-size:200% 100%;animation:fb-pulse 1.5s ease-in-out infinite}
+      .fb-seo{margin-top:120px;opacity:.92}
+      @keyframes fb-pulse{0%{background-position:100% 0}100%{background-position:-100% 0}}
+      @media(max-width:940px){.fb-grid{grid-template-columns:1fr}}
+      @media(max-width:700px){.fb-top-in{padding:0 14px}.fb-shell{margin-top:16px;padding:0 12px}.fb-hero{padding:14px}}
+      @media(prefers-reduced-motion:reduce){.fb-card{animation:none}}
+    </style>
   </head>
   <body>
     <div id="root">
-      <main class="page-heading home-fallback">
-        <div>
-          <span class="region-label">maimai 吃分图制作，告诉朋友今天吃什么</span>
+      <header class="fb-top">
+        <div class="fb-top-in">
+          <img src="/icon.png" width="38" height="38" alt="maieat" />
+          <span class="fb-brand"><strong>maieat</strong><span class="fb-slogan">maimai 吃分图制作，告诉朋友今天吃什么</span></span>
+        </div>
+      </header>
+      <main class="fb-shell home-fallback">
+        <div class="fb-hero">
+          <span class="region-label">国服曲库</span>
           <h1>{{HOME_HEADING}}</h1>
           <p class="home-summary">{{HOME_SUMMARY}}</p>
           <nav class="home-links" aria-label="曲库与指南">{{HOME_LINKS}}</nav>
         </div>
-        {{HOME_RESOURCES}}
+        <div class="fb-loading" aria-busy="true">
+          <div class="fb-filters" aria-hidden="true"></div>
+          <p class="fb-status" role="status">正在加载国服曲库…</p>
+          <div class="fb-grid" aria-hidden="true">
+            <div class="fb-card"></div>
+            <div class="fb-card"></div>
+            <div class="fb-card"></div>
+            <div class="fb-card"></div>
+            <div class="fb-card"></div>
+            <div class="fb-card"></div>
+          </div>
+        </div>
+        <div class="fb-seo">
+          {{HOME_RESOURCES}}
+        </div>
       </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>

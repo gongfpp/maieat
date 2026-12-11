@@ -470,8 +470,39 @@ export function App() {
                 setLoadAttempt((value) => value + 1);
               }}>{t("重新加载")}</button>
             </div>
-          ) : <p className="notice" role="status">{t("正在加载{region}曲库…", { region: t(regions[region]) })}</p>}
-          {defaultView && !canReset && <>
+          ) : (
+            <div className="catalog-loading" aria-busy="true">
+              <div className="filters skeleton-filters" aria-hidden="true">
+                <div className="skeleton-row">
+                  <span className="skeleton-block skeleton-input" />
+                  <span className="skeleton-block skeleton-select" />
+                  <span className="skeleton-block skeleton-select" />
+                  <span className="skeleton-block skeleton-select" />
+                </div>
+                <div className="skeleton-levels">
+                  {Array.from({ length: 12 }, (_, index) => <span key={index} className="skeleton-block skeleton-pill" />)}
+                </div>
+              </div>
+              <div className="results-bar">
+                <p role="status">{t("正在加载{region}曲库…", { region: t(regions[region]) })}</p>
+              </div>
+              <div className="chart-grid" aria-hidden="true">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div key={index} className="chart-card skeleton-card">
+                    <span className="skeleton-block skeleton-check" />
+                    <span className="skeleton-block skeleton-jacket" />
+                    <div className="skeleton-info">
+                      <span className="skeleton-block skeleton-title" />
+                      <span className="skeleton-block skeleton-sub" />
+                      <span className="skeleton-block skeleton-tags" />
+                    </div>
+                    <span className="skeleton-block skeleton-level" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {catalog && defaultView && !canReset && <>
             <section className="home-resources" aria-labelledby="home-resources-title">
               <h2 id="home-resources-title">{copy.resources.heading}</h2>
               <div className="home-resource-grid">
