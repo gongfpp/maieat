@@ -1,0 +1,42 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install & build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare Cloudflare release
+        run: |
+          RELEASE=/tmp/maipick-release
+          rm -rf "$RELEASE"
+          mkdir -p "$RELEASE"
+          node deploy/prepare-cdn.mjs cloudflare "$RELEASE/cloudflare"
+          node deploy/cloudflare/configure.mjs "$RELEASE" "af002693-abf7-444b-b7cc-a1b5da081715" production maipick-gongfpp
+
+      - name: Deploy Worker & Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@latest deploy --config /tmp/maipick-release/wrangler.worker.json
+          npx --yes wrangler@latest pages deploy cloudflare --cwd /tmp/maipick-release --project-name maipick-gongfpp --branch main --commit-dirty=true
