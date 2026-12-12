@@ -105,14 +105,14 @@
   .viewer { padding:11px; }
   .entry-actions .drag-handle { width:27px; }
   .entry-toggle { gap:7px; }
-  html:not([lang^=zh]) .drawer-footer .button,html:not([lang^=zh]) .export-actions .button { white-space:normal; font-size:11px; }
+  html:not([lang^=zh]) .drawer-footer .button,html:not([lang^=zh]) .export-actions .button { white-space:normal; font-size:11px; line-height:1.2; padding-block:6px; }
   html:not([lang^=zh]) .drawer-footer svg,html:not([lang^=zh]) .export-actions svg { display:none; }
 }
 @media(max-width:370px) {
   .export-actions svg,.drawer-footer svg { display:none; }
   .viewer button { padding-inline:6px; font-size:11px; }
   .drawer-header .task-actions { flex-wrap:nowrap; }
-  .drawer-header .button { white-space:normal; }
+  .drawer-header .button { white-space:normal; line-height:1.2; }
 }
 @media(prefers-reduced-motion:no-preference) {
   .entry-editor,.entry-options,.undo-row,.paste-scores[open] textarea,.zoom-frame img { animation:result-enter 170ms ease-out; }

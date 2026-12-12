@@ -23,6 +23,8 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
     scaleRef.current = next;
     setScale(next);
     el.style.setProperty("--zoom", String(next));
+    // Force layout flush so scrollWidth/scrollHeight reflect the new --zoom before scrolling.
+    void el.offsetWidth;
     el.scrollTo(left, top);
   }
 
@@ -42,8 +44,19 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
       if (start.distance) zoom(start.zoom * distance / start.distance,
         (a.clientX + b.clientX) / 2 - rect.left, (a.clientY + b.clientY) / 2 - rect.top);
     }
+    function wheel(event: WheelEvent) {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const delta = event.deltaY < 0 ? 0.35 : -0.35;
+      zoom(scaleRef.current + delta, event.clientX - rect.left, event.clientY - rect.top);
+    }
     el.addEventListener("touchmove", move, { passive: false });
-    return () => el.removeEventListener("touchmove", move);
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("wheel", wheel);
+    };
   }, []);
 
   return <>
@@ -55,6 +68,11 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
       <button type="button" aria-label={t("放大")} disabled={scale >= 6} onClick={() => zoom(scale + .5)}>+</button>
     </div>
     <div ref={frame} className="zoom-frame" data-zoomed={scale > 1}
+      onDoubleClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const target = scaleRef.current > 1 ? 1 : Math.max(2, image.width / event.currentTarget.clientWidth);
+        zoom(target, event.clientX - rect.left, event.clientY - rect.top);
+      }}
       onTouchEnd={() => { pinch.current = null; }} onTouchCancel={() => { pinch.current = null; }}
       onPointerDown={event => {
         if (event.pointerType !== "mouse" || event.button !== 0) return;

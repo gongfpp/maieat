@@ -5,7 +5,8 @@ import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog
 import { mergeScores, moveChart, removeChart, toggleChart } from "./collection";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import type { DrawerMode } from "./CollectionDrawer";
-const CollectionDrawer = lazy(() => import("./CollectionDrawer").then((m) => ({ default: m.CollectionDrawer })));
+const loadDrawer = () => import("./CollectionDrawer");
+const CollectionDrawer = lazy(() => loadDrawer().then((m) => ({ default: m.CollectionDrawer })));
 import { ExamplePosterDialog } from "./ExamplePosterDialog";
 import { FeedbackWidget } from "./FeedbackWidget";
 import { Icon } from "./Icon";
@@ -109,7 +110,25 @@ export function App() {
   );
   const [expanded, setExpanded] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const tools = useRef<HTMLDivElement>(null);
+  const toolsBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!toolsOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!tools.current?.contains(target) && !toolsBtn.current?.contains(target)) setToolsOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setToolsOpen(false); toolsBtn.current?.focus(); }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [toolsOpen]);
   const [returning] = useState(() => {
     try { return localStorage.getItem("maieat.picked") === "1"; } catch { return false; }
   });
@@ -228,7 +247,10 @@ export function App() {
     requestAnimationFrame(() => {
       const bar = document.querySelector(".results-bar");
       const top = document.querySelector(".top-bar")?.getBoundingClientRect().height ?? 0;
-      if (bar) window.scrollBy(0, bar.getBoundingClientRect().top - top - 8);
+      if (bar) window.scrollBy({
+        top: bar.getBoundingClientRect().top - top - 8,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
     });
   }
 
@@ -251,6 +273,8 @@ export function App() {
         className="button header-utility"
         type="button"
         title={t("导入落雪或水鱼成绩，在曲库和清单中对照个人达成率")}
+        onPointerEnter={() => void loadDrawer()}
+        onFocus={() => void loadDrawer()}
         onClick={() => openDrawer("import")}
       ><Icon name="upload" size={15}/>{t("导入成绩")}</button>
   </>;
@@ -291,13 +315,16 @@ export function App() {
               aria-label={cloud.account ? t("云端同步") : t("账号")}
               type="button"
               title={t("登录后可跨设备同步推荐清单与成绩，不登录也可直接使用")}
+              onPointerEnter={() => void loadDrawer()}
+              onFocus={() => void loadDrawer()}
               onClick={() => openDrawer("account")}
             >
               <Icon name="user" /><span>{cloud.account ? t("云端同步") : t("账号")}</span>
             </button>
-            <button className="tools-toggle" popoverTarget="catalog-tools" aria-label={t("更多工具")}><Icon name="menu" size={20}/></button>
-            <div ref={tools} id="catalog-tools" popover="auto" onClick={event => {
-              if ((event.target as Element).closest("button,a")) tools.current?.hidePopover();
+            <button ref={toolsBtn} type="button" className="tools-toggle" aria-expanded={toolsOpen} aria-controls="catalog-tools" aria-label={t("更多工具")}
+              onClick={() => setToolsOpen((open) => !open)}><Icon name="menu" size={20}/></button>
+            <div ref={tools} id="catalog-tools" data-open={toolsOpen} hidden={!toolsOpen} onClick={event => {
+              if ((event.target as Element).closest("button,a")) setToolsOpen(false);
             }}>
               {utilities}
               {feedback}
@@ -579,12 +606,14 @@ export function App() {
             </div>
           )}
           <div className="collection-bar-actions">
-            <button className="button" type="button" onClick={() => openDrawer("entries")}><Icon name="list"/>{t("编辑清单")}</button>
+            <button className="button" type="button" onPointerEnter={() => void loadDrawer()} onFocus={() => void loadDrawer()} onClick={() => openDrawer("entries")}><Icon name="list"/>{t("编辑清单")}</button>
             <button
               className="button primary"
               type="button"
               disabled={!collection.entries.length}
               title={collection.entries.length ? t("生成 PNG 推荐长图") : t("请先勾选至少 1 张谱面")}
+              onPointerEnter={() => void loadDrawer()}
+              onFocus={() => void loadDrawer()}
               onClick={() => openDrawer("poster")}
             ><Icon name="photo"/>{t("生成推荐图")}</button>
           </div>
@@ -592,7 +621,7 @@ export function App() {
       </section>
       <FeedbackWidget region={region} open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       {drawerMode && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div className="drawer-loading-backdrop" role="status" aria-live="polite" />}>
           <CollectionDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
             cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
             onImport={(scores) => setCollection((current) => {

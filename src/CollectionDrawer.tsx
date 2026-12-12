@@ -42,6 +42,9 @@ interface Drag {
   card: HTMLElement;
   startY: number;
   startScroll: number;
+  clientX: number;
+  clientY: number;
+  raf: number;
   target: string | null;
 }
 
@@ -109,27 +112,11 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
     }
   }, [entries]);
 
-  function startDrag(event: PointerEvent<HTMLSpanElement>, key: string) {
-    const card = event.currentTarget.closest<HTMLElement>("[data-entry-key]");
-    if (!event.isPrimary || event.button !== 0 || !card || !list.current) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointer: event.pointerId, key, card, startY: event.clientY, startScroll: list.current.scrollTop, target: null };
-  }
-
-  function updateDrag(event: PointerEvent<HTMLSpanElement>) {
-    const active = drag.current;
-    const scroller = list.current;
-    if (!active || active.pointer !== event.pointerId || !scroller) return;
-    const distance = event.clientY - active.startY;
-    if (Math.abs(distance) < 4 && !active.card.style.getPropertyValue("--drag-y")) return;
+  function syncDragPosition(active: Drag, scroller: HTMLDivElement) {
     const bounds = scroller.getBoundingClientRect();
-    const edge = 46;
-    if (event.clientY < bounds.top + edge) scroller.scrollTop -= 14;
-    if (event.clientY > bounds.bottom - edge) scroller.scrollTop += 14;
-    const offset = distance + scroller.scrollTop - active.startScroll;
+    const offset = active.clientY - active.startY + scroller.scrollTop - active.startScroll;
     active.card.style.setProperty("--drag-y", offset + "px");
-    const destination = document.elementsFromPoint(event.clientX, Math.max(bounds.top + 1, Math.min(event.clientY, bounds.bottom - 1)))
+    const destination = document.elementsFromPoint(active.clientX, Math.max(bounds.top + 1, Math.min(active.clientY, bounds.bottom - 1)))
       .map((element) => element.closest<HTMLElement>("[data-entry-key]"))
       .find((element) => element && element !== active.card);
     active.target = destination?.dataset.entryKey ?? null;
@@ -137,9 +124,49 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
     setTarget(active.target);
   }
 
+  function tickEdgeScroll() {
+    const active = drag.current;
+    const scroller = list.current;
+    if (!active || !scroller) return;
+    const bounds = scroller.getBoundingClientRect();
+    const edge = 48;
+    let step = 0;
+    if (active.clientY < bounds.top + edge) step = -Math.max(4, Math.round((bounds.top + edge - active.clientY) / 3));
+    else if (active.clientY > bounds.bottom - edge) step = Math.max(4, Math.round((active.clientY - (bounds.bottom - edge)) / 3));
+    if (step) {
+      const prev = scroller.scrollTop;
+      scroller.scrollTop += step;
+      if (scroller.scrollTop !== prev) syncDragPosition(active, scroller);
+      active.raf = requestAnimationFrame(tickEdgeScroll);
+    } else {
+      active.raf = 0;
+    }
+  }
+
+  function startDrag(event: PointerEvent<HTMLSpanElement>, key: string) {
+    const card = event.currentTarget.closest<HTMLElement>("[data-entry-key]");
+    if (!event.isPrimary || event.button !== 0 || !card || !list.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointer: event.pointerId, key, card, startY: event.clientY, startScroll: list.current.scrollTop, clientX: event.clientX, clientY: event.clientY, raf: 0, target: null };
+  }
+
+  function updateDrag(event: PointerEvent<HTMLSpanElement>) {
+    const active = drag.current;
+    const scroller = list.current;
+    if (!active || active.pointer !== event.pointerId || !scroller) return;
+    active.clientX = event.clientX;
+    active.clientY = event.clientY;
+    const distance = event.clientY - active.startY;
+    if (Math.abs(distance) < 4 && !active.card.style.getPropertyValue("--drag-y")) return;
+    syncDragPosition(active, scroller);
+    if (!active.raf) active.raf = requestAnimationFrame(tickEdgeScroll);
+  }
+
   function finishDrag(event: PointerEvent<HTMLSpanElement>, drop: boolean) {
     const active = drag.current;
     if (!active || active.pointer !== event.pointerId) return;
+    if (active.raf) cancelAnimationFrame(active.raf);
     if (drop && active.target) move(active.key, active.target);
     active.card.style.removeProperty("--drag-y");
     drag.current = null;

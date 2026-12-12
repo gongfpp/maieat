@@ -16,6 +16,7 @@ export function FeedbackWidget({ region, open, onClose }: { region: Region; open
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
   const [notice, setNotice] = useState("");
+  const [copyFallback, setCopyFallback] = useState("");
   const [qqCopied, setQqCopied] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const categoryId = useId();
@@ -34,6 +35,7 @@ export function FeedbackWidget({ region, open, onClose }: { region: Region; open
   function close() {
     onClose();
     setNotice("");
+    setCopyFallback("");
     setQqCopied(false);
   }
 
@@ -83,11 +85,14 @@ export function FeedbackWidget({ region, open, onClose }: { region: Region; open
 
   async function copyFeedback() {
     if (!message.trim()) return;
+    const formatted = formatFeedback();
     try {
-      await navigator.clipboard.writeText(formatFeedback());
+      await navigator.clipboard.writeText(formatted);
       trackEvent("feedback_copy", { category });
+      setCopyFallback("");
       setNotice(t("已复制反馈内容，可直接发送给作者。"));
     } catch {
+      setCopyFallback(formatted);
       setNotice(t("复制失败，请手动选中下方内容或前往 GitHub 提交。"));
     }
   }
@@ -154,6 +159,12 @@ export function FeedbackWidget({ region, open, onClose }: { region: Region; open
                   />
                 </label>
                 {notice && <p className="account-hint" role="status">{notice}</p>}
+                {copyFallback && (
+                  <label className="task-note">
+                    <span className="sr-only">{t("复制反馈内容")}</span>
+                    <textarea rows={4} readOnly value={copyFallback} onFocus={(event) => event.currentTarget.select()} />
+                  </label>
+                )}
               </div>
             </div>
             <footer className="modal-footer">

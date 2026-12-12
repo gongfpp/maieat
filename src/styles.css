@@ -325,8 +325,11 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   border: 1px solid var(--line);
   background: var(--panel);
 }
-.chart-card { cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
-.chart-card:hover { background: #f4fcf7; border-color: #93cbb5; }
+.chart-card { cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 120ms ease; }
+.chart-card:active { transform: scale(.992); }
+@media (hover: hover) {
+  .chart-card:hover { background: #f4fcf7; border-color: #93cbb5; }
+}
 .chart-card[data-selected="true"] {
   border-color: #79b89e;
   background: #ebf8f0;
@@ -410,10 +413,19 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   color: #215749;
   white-space: nowrap;
 }
-.button:not(:disabled):hover { background: #e3f6eb; border-color: #8cc4ad; }
+@media (hover: hover) {
+  .button:not(:disabled):hover { background: #e3f6eb; border-color: #8cc4ad; }
+  .button.primary:not(:disabled):hover { background: #f7ce56; border-color: transparent; box-shadow: 0 2px 8px #293c321c; }
+  .button.danger:not(:disabled):hover { background: #ffe4de; border-color: #dfa39c; }
+}
 .button.primary { border-color: transparent; background: var(--accent); color: var(--accent-text); font-weight: 800; }
-.button.primary:not(:disabled):hover { background: #f7ce56; border-color: transparent; box-shadow: 0 2px 8px #293c321c; }
-.button.danger:not(:disabled):hover { background: #ffe4de; border-color: #dfa39c; }
+.drawer-loading-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #133b344d;
+  animation: backdrop-enter 140ms ease-out both;
+}
 .collection-bar {
   position: fixed;
   z-index: 3;
@@ -696,9 +708,12 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
 .drawer-body .match-list { animation: result-enter 180ms ease-out both; }
 @keyframes result-enter { from { opacity: .25; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .collection-drawer[open], .collection-drawer::backdrop, .modal-dialog[open], .modal-dialog::backdrop, .drawer-body .match-list, .skeleton-block { animation: none; }
+  .collection-drawer[open], .collection-drawer::backdrop, .modal-dialog[open], .modal-dialog::backdrop, .drawer-body .match-list, .skeleton-block, .drawer-loading-backdrop { animation: none; }
   .drawer-entries .collection-entry, .drawer-body .button, .tag-chip, .chart-card, .jacket img, .faq-list details, .faq-list summary::after { transition: none; }
-  .drawer-body .button:active, .tag-chip:active { transform: none; }
+  .drawer-body .button:active, .tag-chip:active, .chart-card:active { transform: none; }
+}
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea { font-size: 16px; }
 }
 .panel-callout {
   width: 100%;
