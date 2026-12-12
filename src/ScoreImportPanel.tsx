@@ -167,7 +167,29 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
       {feedback && <p role="status">{feedback}</p>}
       {matches.length > 0 && (
         <>
-          <p className="match-summary">{t("精确 {exact} · 待确认 {fuzzy} · 未匹配 {unmatched}", { exact: counts.exact, fuzzy: counts.fuzzy, unmatched: counts.unmatched })}</p>
+          <div className="match-summary-bar">
+            <p className="match-summary">{t("精确 {exact} · 待确认 {fuzzy} · 未匹配 {unmatched}", { exact: counts.exact, fuzzy: counts.fuzzy, unmatched: counts.unmatched })}</p>
+            {counts.fuzzy > 0 && (() => {
+              const fuzzyIndices = matches.flatMap((m, i) => m.status === "fuzzy" && m.chart ? [i] : []);
+              const allFuzzyApproved = fuzzyIndices.length > 0 && fuzzyIndices.every((i) => approved.has(i));
+              return (
+                <button
+                  type="button"
+                  className="text-button batch-fuzzy-btn"
+                  onClick={() => {
+                    setApproved((current) => {
+                      const next = new Set(current);
+                      if (allFuzzyApproved) fuzzyIndices.forEach((i) => next.delete(i));
+                      else fuzzyIndices.forEach((i) => next.add(i));
+                      return next;
+                    });
+                  }}
+                >
+                  {allFuzzyApproved ? t("取消全选待确认") : t("全选待确认 ({count})", { count: fuzzyIndices.length })}
+                </button>
+              );
+            })()}
+          </div>
           <div className="match-list">
             {matches.slice(0, limit).map((match, index) => (
               <label className="score-row" key={index}>

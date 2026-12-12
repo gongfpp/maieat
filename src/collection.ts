@@ -76,6 +76,67 @@ export function moveChart(collection: Collection, source: string, target: string
   return { ...collection, entries, manualOrder: true };
 }
 
+export function moveChartToIndex(collection: Collection, key: string, targetIndex: number): Collection {
+  const from = collection.entries.findIndex((entry) => entry.key === key);
+  if (from < 0) return collection;
+  const to = Math.max(0, Math.min(collection.entries.length - 1, targetIndex));
+  if (from === to) return collection;
+  const entries = [...collection.entries];
+  entries.splice(to, 0, entries.splice(from, 1)[0]);
+  return { ...collection, entries, manualOrder: true };
+}
+
+export function parseCollectionBackup(text: string): { entries: CollectionEntry[]; scores: Collection["scores"] } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(t("JSON 格式有误。"));
+  }
+  const items = Array.isArray((parsed as { items?: unknown })?.items)
+    ? (parsed as { items: unknown[] }).items
+    : Array.isArray((parsed as { entries?: unknown })?.entries)
+      ? (parsed as { entries: unknown[] }).entries
+      : null;
+  if (!items || !items.length) throw new Error(t("备份文件中找不到有效的清单谱面。"));
+  const entries: CollectionEntry[] = [];
+  const scores: Collection["scores"] = {};
+  const seen = new Set<string>();
+  for (const raw of items) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Partial<CollectionEntry> & { scoreSnapshot?: ScoreSnapshot };
+    if (typeof item.key !== "string" || (item.region !== "cn" && item.region !== "jp") || typeof item.songId !== "string" || typeof item.title !== "string") continue;
+    if (seen.has(item.key)) continue;
+    seen.add(item.key);
+    entries.push({
+      key: item.key,
+      region: item.region,
+      songId: item.songId,
+      title: item.title,
+      artist: typeof item.artist === "string" ? item.artist : null,
+      genre: typeof item.genre === "string" ? item.genre : null,
+      jacket: typeof item.jacket === "string" ? item.jacket : null,
+      type: item.type === "dx" || item.type === "standard" || item.type === "utage" || item.type === "utage2p" ? item.type : "dx",
+      difficultyIndex: typeof item.difficultyIndex === "number" ? item.difficultyIndex : null,
+      difficulty: typeof item.difficulty === "string" ? item.difficulty : "MASTER",
+      status: item.status === "active" || item.status === "removed" || item.status === "disabled" || item.status === "upcoming" || item.status === "archived" ? item.status : "active",
+      level: typeof item.level === "string" ? item.level : null,
+      constant: typeof item.constant === "number" ? item.constant : null,
+      version: typeof item.version === "string" ? item.version : null,
+      comment: typeof item.comment === "string" ? item.comment : "",
+      tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === "string").slice(0, 4) : [],
+    });
+    if (item.scoreSnapshot && typeof item.scoreSnapshot.achievement === "number") {
+      scores[item.key] = {
+        source: item.scoreSnapshot.source === "lxns" || item.scoreSnapshot.source === "diving-fish" ? item.scoreSnapshot.source : "generic",
+        achievement: item.scoreSnapshot.achievement,
+      };
+    }
+  }
+  if (!entries.length) throw new Error(t("备份文件中找不到有效的清单谱面。"));
+  return { entries, scores };
+}
+
 export function downloadCollection(entries: CollectionEntry[], scores: Collection["scores"] = {}) {
   const region = entries.every((entry) => entry.region === entries[0]?.region) ? entries[0]?.region : null;
   const content = {

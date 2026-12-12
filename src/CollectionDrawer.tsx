@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { displayTitle, regions, types } from "./catalog";
-import { downloadCollection } from "./collection";
+import { downloadCollection, parseCollectionBackup } from "./collection";
 import type { Collection, CollectionEntry, ScoreSnapshot } from "./collection";
 import type { ChartEntry, Region } from "./catalog";
 import type { useCloudCollection } from "./useCloudCollection";
@@ -28,12 +28,15 @@ interface Props {
   mode: DrawerMode;
   onChange: (mode: DrawerMode) => void;
   onImport: (scores: Record<string, ScoreSnapshot>) => void;
+  onImportBackup: (entries: CollectionEntry[], scores: Collection["scores"]) => number;
   onClose: () => void;
   onRestore: (entry: CollectionEntry, index: number, manualOrder: boolean) => void;
   onRemove: (key: string) => void;
   onUpdate: (key: string, update: Partial<Pick<CollectionEntry, "comment" | "tags">>) => void;
   onRemoveTag: (tag: string) => void;
+  onRestoreTag: (tag: string, keys: string[]) => void;
   onMove: (source: string, target: string) => void;
+  onMoveToIndex: (key: string, index: number) => void;
 }
 
 interface Drag {
@@ -48,16 +51,24 @@ interface Drag {
   target: string | null;
 }
 
-export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode, onChange, onImport, onClose, onRemove, onRestore, onUpdate, onRemoveTag, onMove }: Props) {
+export function CollectionDrawer({
+  entries, scores, region, catalog, cloud, mode, onChange, onImport, onImportBackup,
+  onClose, onRemove, onRestore, onUpdate, onRemoveTag, onRestoreTag, onMove, onMoveToIndex,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const backupInput = useRef<HTMLInputElement>(null);
   const drag = useRef<Drag | null>(null);
   const positions = useRef<Map<string, number> | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(entries[0]?.key ?? null);
   const [actions, setActions] = useState<string | null>(null);
+  const [jumpPosition, setJumpPosition] = useState("");
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [removed, setRemoved] = useState<{ entry: CollectionEntry; index: number; manualOrder: boolean }>();
+  const [removedTag, setRemovedTag] = useState<{ tag: string; keys: string[]; wasCustom: boolean }>();
+  const [backupNotice, setBackupNotice] = useState("");
   const anchor = useRef<{ key: string; y: number } | null>(null);
 
   useEffect(() => {
@@ -65,6 +76,18 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
     const timer = window.setTimeout(() => setRemoved(undefined), 6000);
     return () => window.clearTimeout(timer);
   }, [removed]);
+
+  useEffect(() => {
+    if (!removedTag) return;
+    const timer = window.setTimeout(() => setRemovedTag(undefined), 8000);
+    return () => window.clearTimeout(timer);
+  }, [removedTag]);
+
+  useEffect(() => {
+    if (!backupNotice) return;
+    const timer = window.setTimeout(() => setBackupNotice(""), 4500);
+    return () => window.clearTimeout(timer);
+  }, [backupNotice]);
 
   useLayoutEffect(() => {
     if (!anchor.current || !list.current) return;
@@ -82,6 +105,19 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
   const [customTags, setCustomTags] = useState(readCustomTags);
   const pool = useMemo(() => [...new Set([...presetTags, ...customTags, ...entries.flatMap((entry) => entry.tags)])],
     [customTags, entries]);
+  const tagUsageCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const entry of entries) {
+      for (const tag of entry.tags) counts[tag] = (counts[tag] ?? 0) + 1;
+    }
+    return counts;
+  }, [entries]);
+
+  const visibleEntries = useMemo(
+    () => tagFilter ? entries.filter((entry) => entry.tags.includes(tagFilter)) : entries,
+    [entries, tagFilter],
+  );
+  const indexMap = useMemo(() => new Map(entries.map((entry, idx) => [entry.key, idx])), [entries]);
 
   function storeCustomTags(tags: string[]) {
     setCustomTags(tags);
@@ -97,6 +133,13 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
     setActions(null);
     rememberPositions();
     onMove(source, destination);
+  }
+
+  function moveTo(key: string, targetIndex: number) {
+    setActions(null);
+    setJumpPosition("");
+    rememberPositions();
+    onMoveToIndex(key, targetIndex);
   }
 
   useLayoutEffect(() => {
@@ -219,14 +262,31 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
           {mode === "share" && <SharePanel entries={entries} />}
         </div> : <>
         <div className="drawer-entries" ref={list}>
-          <CustomTagPool pool={pool}
+          <CustomTagPool
+            pool={pool}
+            usageCounts={tagUsageCounts}
+            activeTag={tagFilter}
+            onSelectTag={setTagFilter}
             onAdd={(tag) => storeCustomTags([...customTags, tag])}
             onRemove={(tag) => {
+              const affectedKeys = entries.filter((entry) => entry.tags.includes(tag)).map((entry) => entry.key);
+              const wasCustom = customTags.includes(tag);
+              if (tagFilter === tag) setTagFilter(null);
               storeCustomTags(customTags.filter((value) => value !== tag));
               onRemoveTag(tag);
-            }} />
+              setRemovedTag({ tag, keys: affectedKeys, wasCustom });
+            }}
+          />
+          {tagFilter && (
+            <div className="drawer-filter-banner">
+              <span>{t("按标签筛选：{tag}", { tag: tagFilter })} ({visibleEntries.length})</span>
+              <button type="button" className="text-button" onClick={() => setTagFilter(null)}>{t("取消筛选")}</button>
+            </div>
+          )}
+          {backupNotice && <p className="drawer-backup-notice" role="status">{backupNotice}</p>}
           {entries.length === 0 && <p className="notice">{t("从曲库勾选谱面后，就能在这里编辑推荐。")}</p>}
-          {entries.map((entry, index) => {
+          {visibleEntries.map((entry) => {
+            const index = indexMap.get(entry.key) ?? 0;
             const title = displayTitle(entry.title);
             const editing = expanded === entry.key;
             return (
@@ -234,6 +294,7 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
                 className="collection-entry"
                 key={entry.key}
                 data-entry-key={entry.key}
+                data-difficulty={entry.difficultyIndex ?? "party"}
                 data-dragging={dragged === entry.key}
                 data-editing={editing}
                 data-drop-target={target === entry.key}
@@ -245,6 +306,7 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
                       anchor.current = { key: entry.key, y: event.currentTarget.closest("article")!.getBoundingClientRect().top };
                       setExpanded(editing ? null : entry.key);
                     }}>
+                    <span className="track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                     <Jacket entry={entry} />
                     <span className="entry-song">
                       <strong>{title}</strong>
@@ -268,13 +330,37 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
                       onLostPointerCapture={(event) => finishDrag(event, false)}
                     >⠿</span>
                     <button className="entry-more" type="button" aria-label={t("更多操作")} aria-expanded={actions === entry.key}
-                      onClick={() => setActions(actions === entry.key ? null : entry.key)}>•••</button>
+                      onClick={() => {
+                        setActions(actions === entry.key ? null : entry.key);
+                        setJumpPosition(String(index + 1));
+                      }}>•••</button>
                   </div>
                 </div>
                 {actions === entry.key && <div className="entry-options">
-                  <button disabled={!index} onClick={() => move(entry.key, entries[0].key)}>{t("置顶")}</button>
-                  <button disabled={index + 1 === entries.length} onClick={() => move(entry.key, entries[entries.length - 1].key)}>{t("置底")}</button>
-                  <button onClick={() => {
+                  <button type="button" disabled={!index} onClick={() => moveTo(entry.key, index - 1)}>{t("上移")}</button>
+                  <button type="button" disabled={index + 1 === entries.length} onClick={() => moveTo(entry.key, index + 1)}>{t("下移")}</button>
+                  <button type="button" disabled={!index} onClick={() => move(entry.key, entries[0].key)}>{t("置顶")}</button>
+                  <button type="button" disabled={index + 1 === entries.length} onClick={() => move(entry.key, entries[entries.length - 1].key)}>{t("置底")}</button>
+                  {entries.length > 2 && (
+                    <form className="entry-jump" onSubmit={(event) => {
+                      event.preventDefault();
+                      const pos = Number.parseInt(jumpPosition, 10);
+                      if (Number.isFinite(pos)) moveTo(entry.key, pos - 1);
+                    }}>
+                      <label>
+                        <span>{t("移到第几位")}</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={entries.length}
+                          value={jumpPosition}
+                          onChange={(event) => setJumpPosition(event.target.value)}
+                        />
+                      </label>
+                      <button type="submit">{t("确认")}</button>
+                    </form>
+                  )}
+                  <button type="button" className="entry-remove-btn" onClick={() => {
                     rememberPositions();
                     setRemoved({ entry, index, manualOrder: cloud.collection.manualOrder });
                     setActions(null);
@@ -302,8 +388,38 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
               setRemoved(undefined);
             }}>{t("撤销移除")}</button>
           </div>}
+          {removedTag && <div className="undo-row" role="status">
+            <span>{t("已删除标签「{tag}」", { tag: removedTag.tag })}</span>
+            <button type="button" onClick={() => {
+              if (removedTag.wasCustom && !customTags.includes(removedTag.tag)) {
+                storeCustomTags([...customTags, removedTag.tag]);
+              }
+              onRestoreTag(removedTag.tag, removedTag.keys);
+              setRemovedTag(undefined);
+            }}>{t("撤销删除")}</button>
+          </div>}
+          <input
+            ref={backupInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={async (event) => {
+              const input = event.currentTarget;
+              const file = input.files?.[0];
+              input.value = "";
+              if (!file) return;
+              try {
+                const { entries: importedEntries, scores: importedScores } = parseCollectionBackup(await file.text());
+                const added = onImportBackup(importedEntries, importedScores);
+                setBackupNotice(t("已从备份恢复 {added} 张谱面。", { added }));
+              } catch (error) {
+                setBackupNotice((error as Error).message);
+              }
+            }}
+          />
+          <button type="button" className="button" onClick={() => backupInput.current?.click()}>{t("导入 JSON")}</button>
           <button type="button" className="button" disabled={!entries.length} onClick={() => downloadCollection(entries, scores)}>{t("导出 JSON")}</button>
-          <button type="button" className="button" disabled={!entries.length} onClick={() => onChange("share")}>{t("分享清单")}</button>
+          <button type="button" className="button" onClick={() => onChange("share")}>{t("分享清单")}</button>
           <button type="button" className="button primary" disabled={!entries.length} onClick={() => onChange("poster")}><Icon name="photo"/>{t("生成推荐图")}</button>
         </footer>
         </>}

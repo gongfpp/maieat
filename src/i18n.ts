@@ -25,8 +25,8 @@ export function t(key: string, values: Record<string, string | number> = {}) {
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? `{${name}}`));
 }
 
-export function localePath(target: Locale) {
-  return localeMeta[target].homePath;
+export function localePath(target: Locale, search = "") {
+  return localeMeta[target].homePath + search;
 }
 
 export { localeMeta };

@@ -79,12 +79,30 @@ export function normalizeQuery(value: string) {
   return value.normalize("NFKC").toLowerCase().trim();
 }
 
+export function queryTokens(value: string) {
+  const normalized = normalizeQuery(value);
+  return normalized ? normalized.split(/\s+/).filter(Boolean) : [];
+}
+
+export function matchesQuery(entry: ChartEntry, tokens: string[]) {
+  if (!tokens.length) return true;
+  return tokens.every((token) => entry.searchText.includes(token));
+}
+
+export function normalizeGenre(genre: string | null) {
+  if (!genre) return null;
+  const trimmed = genre.trim();
+  if (trimmed === "niconico＆VOCALOID" || trimmed === "niconico&VOCALOID") return "niconico＆VOCALOID™";
+  return trimmed;
+}
+
 export function catalogEntries(catalog: Catalog): ChartEntry[] {
   return catalog.songs.flatMap(({ id, title, artist, genre, jacket, aliases, charts }) => {
+    const normalizedGenre = normalizeGenre(genre);
     const searchText = normalizeQuery([title, artist, ...aliases].join("\n"));
     return charts.map((chart) => {
       const key = JSON.stringify([catalog.region, id, chart.type, chart.difficultyIndex ?? chart.difficulty]);
-      return { ...chart, key, region: catalog.region, songId: id, title, artist, genre, jacket, aliases, searchText };
+      return { ...chart, key, region: catalog.region, songId: id, title, artist, genre: normalizedGenre, jacket, aliases, searchText };
     });
   }).sort(compareCharts);
 }

@@ -59,10 +59,23 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
     };
   }, []);
 
+  const readZoom = () => {
+    const el = frame.current;
+    if (!el) return 1.8;
+    const nativeRatio = image.width / Math.max(1, el.clientWidth);
+    return Math.min(3.5, Math.max(1.5, nativeRatio > 1.8 ? nativeRatio * 0.72 : nativeRatio));
+  };
+  const nativeZoom = () => {
+    const el = frame.current;
+    if (!el) return 2;
+    return Math.min(6, Math.max(1, image.width / Math.max(1, el.clientWidth)));
+  };
+
   return <>
     <div className="zoom-controls">
       <button type="button" aria-pressed={scale === 1} onClick={() => zoom(1)}>{t("整图")}</button>
-      <button type="button" aria-pressed={scale > 1} onClick={() => zoom(Math.max(2, image.width / frame.current!.clientWidth))}>{t("放大预览")}</button>
+      <button type="button" aria-pressed={scale > 1 && Math.abs(scale - nativeZoom()) > 0.15} onClick={() => zoom(readZoom())}>{t("阅读")}</button>
+      <button type="button" aria-pressed={scale > 1 && Math.abs(scale - nativeZoom()) <= 0.15} onClick={() => zoom(nativeZoom())}>{t("原尺寸")}</button>
       <button type="button" aria-label={t("缩小")} disabled={scale <= 1} onClick={() => zoom(scale - .5)}>−</button>
       <span>{Math.round(scale * 100)}%</span>
       <button type="button" aria-label={t("放大")} disabled={scale >= 6} onClick={() => zoom(scale + .5)}>+</button>

@@ -28,8 +28,11 @@ function shorten(value: string) {
   return segments(value).slice(0, limit).join("");
 }
 
-export function CustomTagPool({ pool, onAdd, onRemove }: {
+export function CustomTagPool({ pool, usageCounts, activeTag, onSelectTag, onAdd, onRemove }: {
   pool: string[];
+  usageCounts?: Record<string, number>;
+  activeTag?: string | null;
+  onSelectTag?: (tag: string | null) => void;
   onAdd: (tag: string) => void;
   onRemove: (tag: string) => void;
 }) {
@@ -63,10 +66,33 @@ export function CustomTagPool({ pool, onAdd, onRemove }: {
       </form>
       {duplicate && <small className="tag-duplicate" role="status">{t("标签池已有这个标签")}</small>}
       {custom.length > 0 && <div className="tag-pool">
-        {custom.map((value) => <button key={value} type="button" className="tag-chip tag-remove"
-          aria-label={t("删除标签 {tag}", { tag: value })} onClick={() => onRemove(value)}>
-          {value} <span aria-hidden="true">×</span>
-        </button>)}
+        {custom.map((value) => {
+          const count = usageCounts?.[value] ?? 0;
+          const active = activeTag === value;
+          return (
+            <span key={value} className="custom-tag-item" data-active={active || undefined}>
+              <button
+                type="button"
+                className="tag-chip tag-filter-btn"
+                aria-pressed={active}
+                title={t("按标签筛选：{tag}", { tag: value })}
+                onClick={() => onSelectTag?.(active ? null : value)}
+              >
+                {value}
+                {count > 0 && <small className="tag-count">{count}</small>}
+              </button>
+              <button
+                type="button"
+                className="tag-delete-btn"
+                aria-label={t("删除标签 {tag}", { tag: value })}
+                title={t("删除标签 {tag}", { tag: value })}
+                onClick={() => onRemove(value)}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </span>
+          );
+        })}
       </div>}
     </section>
   );

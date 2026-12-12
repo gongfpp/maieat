@@ -229,6 +229,11 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
             setActive(group.region); setNotice(""); setCopied(false); setPreviewHidden(false);
           }}>{t(regions[group.region])}</button>)}
       </div>}
+      {hasAnyScore && (
+        <p className="poster-score-notice" data-included={includeScores}>
+          {includeScores ? t("当前推荐图将包含个人成绩") : t("当前推荐图不含个人成绩")}
+        </p>
+      )}
       <div className="task-actions export-actions">
         <button type="button" className="button primary" disabled={!poster || busy}
           onClick={() => {

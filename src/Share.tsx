@@ -39,6 +39,7 @@ export function SharePanel({ entries }: { entries: CollectionEntry[] }) {
   return (
     <div className="task-panel">
       <p>{t("持有链接的人可查看发布时的曲目、评价和标签。修改清单后可重新发布。")}</p>
+      {!entries.length && <p className="account-hint">{t("当前清单为空，无法生成新链接，但你仍可管理或撤销已发布的分享。")}</p>}
       <button type="button" className="button primary" disabled={busy || !entries.length} onClick={() => void run(async () => {
         const { id, url, createdAt } = await publishShare(entries);
         setLinks((current) => ({ ...current, [id]: url }));
@@ -116,17 +117,22 @@ export function SharePage({ token }: { token: string }) {
         {result ? <>
           <p className="share-meta">{t("{count} 张谱面", { count: result.entries.length })} · {dateFormat.format(new Date(result.createdAt))}</p>
           <div className="shared-grid">
-            {result.entries.map((entry) => (
-              <article className="collection-entry" key={entry.key}>
+            {result.entries.map((entry, index) => (
+              <article className="collection-entry shared-card" key={entry.key} data-difficulty={entry.difficultyIndex ?? "party"}>
                 <div className="entry-heading">
+                  <span className="track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                   <Jacket entry={entry} />
                   <div className="entry-song">
                     <h2>{displayTitle(entry.title)}</h2>
-                    <p>{t(regions[entry.region])} · {t(types[entry.type])} · {entry.difficulty} · Lv. {entry.level ?? "—"} · {t("定数")} {entry.constant?.toFixed(1) ?? "—"}</p>
+                    <p>{t(regions[entry.region])} · {t(types[entry.type])} · {entry.difficulty}</p>
+                  </div>
+                  <div className="chart-level">
+                    <strong title={t("显示等级")}>{entry.level ?? "—"}</strong>
+                    <span title={t("谱面定数")}>{entry.constant?.toFixed(1) ?? "—"}</span>
                   </div>
                 </div>
                 {entry.comment && <p className="public-comment">{entry.comment}</p>}
-                {entry.tags.length > 0 && <div className="entry-tags">{entry.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+                {entry.tags.length > 0 && <div className="entry-tags">{entry.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>}
               </article>
             ))}
           </div>

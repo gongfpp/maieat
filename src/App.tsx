@@ -1,10 +1,10 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { trackEvent } from "./analytics";
-import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, normalizeQuery, regions, sortCharts, statuses, types } from "./catalog";
+import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, matchesQuery, queryTokens, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
-import { mergeScores, moveChart, removeChart, toggleChart } from "./collection";
-import type { CollectionEntry, ScoreSnapshot } from "./collection";
+import { mergeScores, moveChart, moveChartToIndex, removeChart, toggleChart } from "./collection";
+import type { Collection, CollectionEntry, ScoreSnapshot } from "./collection";
 import type { DrawerMode } from "./CollectionDrawer";
 const loadDrawer = () => import("./CollectionDrawer");
 const prefetchDrawer = () => { void loadDrawer().catch(() => {}); };
@@ -92,19 +92,37 @@ const playlistOrder = new Map(playlistIds.map((id) => [
 ]));
 const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", difficulty: "", type: "", levels: [] as string[], includeInactive: false, sort: "" as SortMode | "" };
 
+function initialRegion(): Region {
+  return new URLSearchParams(location.search).get("region") === "jp" ? "jp" : "cn";
+}
+
+function initialGenre(): string {
+  const value = new URLSearchParams(location.search).get("genre");
+  return value && value.length <= 64 ? value : allGenres;
+}
+
 function initialFilters(): typeof emptyFilters {
   const params = new URLSearchParams(location.search);
   const type = params.get("type");
   const difficulty = params.get("difficulty");
   const playlist = playlistIds.find((id) => id === params.get("playlist"));
+  const sort = params.get("sort") as SortMode | null;
+  const validSort: SortMode | "" = sort && ["playlist", "level-desc", "level-asc", "rating-desc", "score-desc", "score-asc", "version-desc", "title-asc"].includes(sort) ? sort : "";
+  const levelsParam = params.get("levels");
+  const levels = levelsParam
+    ? levelsParam.split(",").map((v) => v.trim()).filter(Boolean).slice(0, 20)
+    : params.get("level") === "13+" ? ["13+"] : [];
   return {
     ...emptyFilters,
     playlist: playlist ?? "",
     song: playlist ? params.get("song") ?? "" : "",
     query: params.get("q")?.slice(0, 160) ?? "",
-    levels: params.get("level") === "13+" ? ["13+"] : [],
+    version: params.get("version")?.slice(0, 64) ?? "",
+    levels,
     type: type === "dx" || type === "standard" ? type : "",
     difficulty: difficulties.find((value) => value === difficulty) ?? "",
+    includeInactive: params.get("inactive") === "1",
+    sort: validSort,
   };
 }
 
@@ -153,14 +171,16 @@ function ChartCard({ entry, checked, score, onToggle }: {
 }
 
 export function App() {
-  const [region, setRegion] = useState<Region>("cn");
+  const [region, setRegion] = useState<Region>(initialRegion);
   const [catalogs, setCatalogs] = useState<Partial<Record<Region, Catalog>>>({});
   const [failedRegion, setFailedRegion] = useState<Region>();
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [genre, setGenre] = useState(allGenres);
+  const [genre, setGenre] = useState(initialGenre);
   const [filters, setFilters] = useState(initialFilters);
   const [page, setPage] = useState(1);
   const cloud = useCloudCollection();
+  const currentOwner = cloud.account?.id ?? "guest";
+  const [removedStack, setRemovedStack] = useState<Array<{ owner: string; entry: CollectionEntry; index: number; manualOrder: boolean }>>([]);
   const { collection, setCollection, storageOk } = cloud;
   const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(
     () => new URLSearchParams(location.search).get("panel") === "import" ? "import" : null,
@@ -210,6 +230,16 @@ export function App() {
     return () => controller.abort();
   }, [region, catalog, loadAttempt]);
 
+  useEffect(() => {
+    if (!removedStack.length) return;
+    const timer = window.setTimeout(() => setRemovedStack([]), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [removedStack]);
+
+  useEffect(() => {
+    setRemovedStack((stack) => stack.filter((item) => item.owner === currentOwner));
+  }, [currentOwner]);
+
   const entries = useMemo(() => catalog ? catalogEntries(catalog) : [], [catalog]);
   const selectedKeys = useMemo(() => new Set(collection.entries.map((entry) => entry.key)), [collection.entries]);
   const metadata = useMemo(() => {
@@ -232,6 +262,20 @@ export function App() {
     };
   }, [entries, filters.includeInactive]);
 
+  // Clear stale filters that no longer exist in the current catalog or active view (e.g. after toggling includeInactive off).
+  useEffect(() => {
+    if (!catalog) return;
+    if (genre !== allGenres && genre !== selectedGenre && !metadata.genreCounts.some(([value]) => value === genre)) {
+      setGenre(allGenres);
+    }
+    const nextType = filters.type && !metadata.typesPresent.has(filters.type as ChartType) ? "" : filters.type;
+    const nextVersion = filters.version && !catalog.versions.includes(filters.version) ? "" : filters.version;
+    const nextLevels = filters.levels.filter((level) => metadata.levels.includes(level));
+    if (nextType !== filters.type || nextVersion !== filters.version || nextLevels.length !== filters.levels.length) {
+      setFilters((current) => ({ ...current, type: nextType, version: nextVersion, levels: nextLevels }));
+    }
+  }, [catalog, metadata, genre, filters.type, filters.version, filters.levels]);
+
   const hasRegionScores = useMemo(() => entries.some((entry) => Boolean(collection.scores[entry.key])), [entries, collection.scores]);
   const scoreSortDisabled = !hasRegionScores;
   const scoreSortSuffix = hasRegionScores ? "" : t("（需先导入成绩）");
@@ -245,14 +289,14 @@ export function App() {
 
   const activeSelection = genre === selectedGenre ? selectedKeys : null;
   const filtered = useMemo(() => {
-    const query = normalizeQuery(filters.query);
+    const tokens = queryTokens(filters.query);
     const order = filters.playlist ? playlistOrder.get(filters.playlist) : undefined;
     const results = entries.filter((entry) => (
       (filters.includeInactive || entry.status === "active")
       && (!order || order.has(entry.key))
       && (!filters.song || entry.songId === filters.song)
       && (genre === allGenres || (genre === selectedGenre ? activeSelection?.has(entry.key) : entry.genre === genre))
-      && (!query || entry.searchText.includes(query))
+      && (!tokens.length || matchesQuery(entry, tokens))
       && (!filters.version || entry.version === filters.version)
       && (!filters.difficulty || entry.difficulty === filters.difficulty)
       && (!filters.type || entry.type === filters.type)
@@ -324,10 +368,87 @@ export function App() {
     }));
   }
 
+  const contextSearch = useMemo(() => {
+    const params = new URLSearchParams();
+    if (region !== "cn") params.set("region", region);
+    if (genre !== allGenres) params.set("genre", genre);
+    if (filters.playlist) params.set("playlist", filters.playlist);
+    if (filters.song) params.set("song", filters.song);
+    if (filters.query.trim()) params.set("q", filters.query.trim());
+    if (filters.version) params.set("version", filters.version);
+    if (filters.difficulty) params.set("difficulty", filters.difficulty);
+    if (filters.type) params.set("type", filters.type);
+    if (filters.levels.length) params.set("levels", filters.levels.join(","));
+    if (filters.includeInactive) params.set("inactive", "1");
+    if (filters.sort) params.set("sort", filters.sort);
+    const query = params.toString();
+    return query ? `?${query}` : "";
+  }, [region, genre, filters]);
+
+  function handleToggleChart(entry: ChartEntry) {
+    const isSelected = selectedKeys.has(entry.key);
+    if (isSelected) {
+      const existingIndex = collection.entries.findIndex((item) => item.key === entry.key);
+      const existingEntry = existingIndex >= 0 ? collection.entries[existingIndex] : undefined;
+      if (existingEntry) {
+        setRemovedStack((stack) => [
+          ...stack.filter((item) => !(item.owner === currentOwner && item.entry.key === entry.key)).slice(-9),
+          { owner: currentOwner, entry: existingEntry, index: existingIndex, manualOrder: collection.manualOrder },
+        ]);
+      }
+      setCollection((current) => removeChart(current, entry.key));
+      return;
+    }
+    if (!firstSelectTracked.current) {
+      firstSelectTracked.current = true;
+      try { localStorage.setItem("maieat.picked", "1"); } catch { /* Optional hint. */ }
+      trackEvent("chart_first_select", { region });
+    }
+    const cached = removedStack.find((item) => item.owner === currentOwner && item.entry.key === entry.key);
+    if (cached) {
+      setRemovedStack((stack) => stack.filter((item) => item !== cached));
+      setCollection((current) => {
+        if (current.entries.some((item) => item.key === cached.entry.key)) return current;
+        const next = [...current.entries];
+        next.splice(Math.min(cached.index, next.length), 0, cached.entry);
+        return { ...current, entries: next, manualOrder: current.manualOrder || cached.manualOrder };
+      });
+      return;
+    }
+    setCollection((current) => toggleChart(current, entry, true));
+  }
+
+  function undoLastCatalogRemove() {
+    const last = removedStack[removedStack.length - 1];
+    if (!last) return;
+    setRemovedStack((stack) => stack.slice(0, -1));
+    setCollection((current) => {
+      if (current.entries.some((item) => item.key === last.entry.key)) return current;
+      const next = [...current.entries];
+      next.splice(Math.min(last.index, next.length), 0, last.entry);
+      return { ...current, entries: next, manualOrder: current.manualOrder || last.manualOrder };
+    });
+  }
+
+  const activeFilterChips = useMemo(() => {
+    const chips: Array<{ id: string; label: string; clear: () => void }> = [];
+    if (filters.playlist) chips.push({ id: "playlist", label: playlistTitle(filters.playlist, locale), clear: () => updateFilters({ playlist: "", song: "" }) });
+    if (genre !== allGenres) chips.push({ id: "genre", label: genre === selectedGenre ? t("已选谱面") : genre, clear: () => selectGenre(allGenres) });
+    if (filters.query.trim()) chips.push({ id: "query", label: `“${filters.query.trim()}”`, clear: () => updateFilters({ query: "" }) });
+    if (filters.version) chips.push({ id: "version", label: filters.version, clear: () => updateFilters({ version: "" }) });
+    if (filters.type) chips.push({ id: "type", label: t(types[filters.type as ChartType]), clear: () => updateFilters({ type: "" }) });
+    if (filters.difficulty) chips.push({ id: "difficulty", label: filters.difficulty, clear: () => updateFilters({ difficulty: "" }) });
+    for (const level of filters.levels) {
+      chips.push({ id: `level-${level}`, label: `Lv.${level}`, clear: () => updateFilters({ levels: filters.levels.filter((v) => v !== level) }) });
+    }
+    if (filters.includeInactive) chips.push({ id: "inactive", label: t("包含历史/下架"), clear: () => updateFilters({ includeInactive: false }) });
+    return chips;
+  }, [genre, filters]);
+
   const utilities = <>
       <nav className="language-switch" aria-label={t("语言")}>
         {localeOrder.map((code) => (
-          <a key={code} href={localePath(code)} aria-current={locale === code ? "page" : undefined}
+          <a key={code} href={localePath(code, contextSearch)} aria-current={locale === code ? "page" : undefined}
             hrefLang={localeMeta[code].htmlLang}>{localeMeta[code].label}</a>
         ))}
       </nav>
@@ -439,7 +560,7 @@ export function App() {
           </div>
         </aside>
         <main className="content">
-          <div className={`page-heading catalog-hero${defaultView ? "" : " condensed"}`}>
+          <div className={`page-heading catalog-hero${defaultView ? "" : " condensed"}`} data-returning={returning || undefined}>
             <div className="hero-copy">
               <span className="region-label"><Icon name="note" size={14}/>{t("{region}曲库", { region: t(regions[region]) })}</span>
               {/* SEO: 与 index.html 静态首屏 <h1>（copy.heading）保持一致，避免水合后主标题被截断 */}
@@ -529,8 +650,23 @@ export function App() {
                       selectGenre(allGenres);
                     }}>{t("清空筛选")}</button>
                   ) : null}
+                  {expanded && (
+                    <button type="button" className="button primary mobile-filter-cta" onClick={() => setExpanded(false)}>
+                      {t("查看 {count} 张谱面", { count: number.format(filtered.length) })}
+                    </button>
+                  )}
                 </div>
               </section>
+              {activeFilterChips.length > 0 && (
+                <div className="active-filters" aria-label={t("已生效筛选")}>
+                  {activeFilterChips.map((chip) => (
+                    <button key={chip.id} type="button" className="active-filter-chip" onClick={chip.clear}>
+                      <span>{chip.label}</span>
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="results-bar">
                 <p aria-live="polite">
                   {t("共 {count} 张谱面", { count: number.format(filtered.length) })}
@@ -558,22 +694,32 @@ export function App() {
                   </select>
                 </label>
               </div>
-              {!returning && collection.entries.length === 0 && (
-                <p className="mobile-first-hint">{t("点击卡片或勾选框加入下方清单")}</p>
-              )}
               {listed.length ? (
                 <div className="chart-grid" key={region}>
                   {listed.map((entry) => <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} score={collection.scores[entry.key]}
-                    onToggle={() => {
-                      if (!firstSelectTracked.current && !selectedKeys.has(entry.key)) {
-                        firstSelectTracked.current = true;
-                        try { localStorage.setItem("maieat.picked", "1"); } catch { /* Optional hint. */ }
-                        trackEvent("chart_first_select", { region });
-                      }
-                      setCollection((current) => toggleChart(current, entry, !selectedKeys.has(entry.key)));
-                    }} />)}
+                    onToggle={() => handleToggleChart(entry)} />)}
                 </div>
-              ) : <p className="notice">{t("没有符合条件的谱面。")}</p>}
+              ) : (
+                <div className="notice empty-state">
+                  <p>{t("没有符合条件的谱面。")}</p>
+                  <div className="empty-state-actions">
+                    {canReset && (
+                      <button type="button" className="button primary" onClick={() => {
+                        updateFilters(emptyFilters);
+                        selectGenre(allGenres);
+                      }}>{t("清空筛选")}</button>
+                    )}
+                    {!filters.includeInactive && (
+                      <button type="button" className="button" onClick={() => updateFilters({ includeInactive: true })}>
+                        {t("包含历史与下架谱面")}
+                      </button>
+                    )}
+                    <button type="button" className="button" onClick={() => selectRegion(region === "cn" ? "jp" : "cn")}>
+                      {t("切换到{region}曲库", { region: t(regions[region === "cn" ? "jp" : "cn"]) })}
+                    </button>
+                  </div>
+                </div>
+              )}
               {lastPage > 1 && (
                 <nav className="pagination" aria-label={t("结果分页")}>
                   <button type="button" className="button" disabled={currentPage === 1}
@@ -651,11 +797,39 @@ export function App() {
           </>}
         </main>
       </div>
+      {removedStack.length > 0 && !drawerMode && (() => {
+        const latest = removedStack[removedStack.length - 1];
+        const hasMeta = Boolean(latest.entry.comment.trim() || latest.entry.tags.length);
+        return (
+          <div className="catalog-undo-toast" role="status" aria-live="polite">
+            <span>
+              {t("已移除 {title}", { title: displayTitle(latest.entry.title) })}
+              {hasMeta ? t("（已保留评语和标签）") : ""}
+            </span>
+            <button type="button" className="undo-action" onClick={undoLastCatalogRemove}>{t("撤销移除")}</button>
+            <button type="button" className="undo-dismiss" aria-label={t("关闭")} onClick={() => setRemovedStack([])}>×</button>
+          </div>
+        );
+      })()}
       <section className="collection-bar" aria-label={t("我的推荐清单")}>
         <div className="collection-bar-inner">
           <div>
             <div className="collection-summary" aria-live="polite"><span>{locale === "en" ? "My list" : t("我的推荐清单")}</span> <strong key={collection.entries.length}>{collection.entries.length}</strong></div>
-            <div className="save-status">{storageOk ? t("已保存在此浏览器") : t("无法本地保存，请导出清单")}</div>
+            <div className="save-status">
+              {!storageOk ? (
+                t("无法本地保存，请导出清单")
+              ) : cloud.conflict ? (
+                <button type="button" className="sync-status-btn sync-warn" onClick={() => openDrawer("account")}>{t("云端冲突，点击处理")}</button>
+              ) : cloud.error ? (
+                <button type="button" className="sync-status-btn sync-warn" onClick={cloud.retry}>{t("同步失败，点击重试")}</button>
+              ) : cloud.account && cloud.pending ? (
+                <span>↻ {t("正在同步至云端…")}</span>
+              ) : cloud.account ? (
+                <span>☁ {t("已同步至云端")}</span>
+              ) : (
+                <span>✓ {t("已保存到本机")}</span>
+              )}
+            </div>
           </div>
           {collection.entries.length === 0 ? (
             <div className="collection-preview">
@@ -664,7 +838,10 @@ export function App() {
           ) : (
             <div className="collection-preview" aria-hidden="true">
               {collection.entries.slice(0, 3).map((entry) => (
-                <span key={entry.key} title={displayTitle(entry.title)}>{displayTitle(entry.title)} · {entry.difficulty}</span>
+                <span key={entry.key} className="preview-pill" title={displayTitle(entry.title)}>
+                  <Jacket entry={entry} />
+                  <span>{displayTitle(entry.title)} · {entry.difficulty}</span>
+                </span>
               ))}
               {collection.entries.length > 3 && (
                 <span className="collection-more">+{collection.entries.length - 3}</span>
@@ -695,21 +872,41 @@ export function App() {
                 const combined = mergeScores(current.scores, scores);
                 return combined === current.scores ? current : { ...current, scores: combined };
               })}
+              onImportBackup={(importedEntries, importedScores: Collection["scores"]) => {
+                const existingKeys = new Set(collection.entries.map((item) => item.key));
+                const added = importedEntries.filter((item) => !existingKeys.has(item.key)).length;
+                setCollection((current) => {
+                  const currentKeys = new Set(current.entries.map((item) => item.key));
+                  const fresh = importedEntries.filter((item) => !currentKeys.has(item.key));
+                  const combinedScores = mergeScores(current.scores, importedScores);
+                  if (!fresh.length && combinedScores === current.scores) return current;
+                  return { ...current, entries: [...current.entries, ...fresh], scores: combinedScores };
+                });
+                return added;
+              }}
               onRestore={(entry, index, manualOrder) => setCollection(current => {
                 if (current.entries.some(item => item.key === entry.key)) return current;
-                const entries = [...current.entries];
-                entries.splice(index, 0, entry);
-                return { ...current, entries, manualOrder: current.manualOrder || manualOrder };
+                const next = [...current.entries];
+                next.splice(Math.min(index, next.length), 0, entry);
+                return { ...current, entries: next, manualOrder: current.manualOrder || manualOrder };
               })}
               onRemove={(key) => setCollection((current) => removeChart(current, key))}
               onRemoveTag={(tag) => setCollection((current) => {
                 if (!current.entries.some((entry) => entry.tags.includes(tag))) return current;
-                const entries = current.entries.map((entry) => entry.tags.includes(tag)
+                const next = current.entries.map((entry) => entry.tags.includes(tag)
                   ? { ...entry, tags: entry.tags.filter((value) => value !== tag) }
                   : entry);
-                return { ...current, entries };
+                return { ...current, entries: next };
               })}
-              onMove={(source, target) => setCollection((current) => moveChart(current, source, target))} />
+              onRestoreTag={(tag, keys) => setCollection((current) => {
+                const keySet = new Set(keys);
+                const next = current.entries.map((entry) => keySet.has(entry.key) && !entry.tags.includes(tag)
+                  ? { ...entry, tags: [...entry.tags, tag] }
+                  : entry);
+                return { ...current, entries: next };
+              })}
+              onMove={(source, target) => setCollection((current) => moveChart(current, source, target))}
+              onMoveToIndex={(key, index) => setCollection((current) => moveChartToIndex(current, key, index))} />
           </Suspense>
         </DrawerErrorBoundary>
       )}

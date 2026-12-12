@@ -15,15 +15,16 @@ const insetLeft = 16;
 const insetRight = 13;
 const insetTop = 13;
 const insetBottom = 13;
-const jacketSize = 76;
-const textOffset = insetLeft + jacketSize + 12;
+const jacketSize = 80;
+const textOffset = insetLeft + jacketSize + 14;
 
-const titleFont = `750 18px ${face}`;
-const pillFont = `750 12.5px ${face}`;
+const indexFont = `800 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+const titleFont = `800 20px ${face}`;
+const pillFont = `750 13px ${face}`;
 const typePillFont = `700 12px ${face}`;
-const statFont = `650 13px ${face}`;
+const statFont = `650 12.5px ${face}`;
 const scoreFont = `800 12.5px ${face}`;
-const commentFont = `400 16px ${face}`;
+const commentFont = `500 16.5px ${face}`;
 const tagFont = `700 13.5px ${face}`;
 const summaryPillFont = `700 13px ${face}`;
 
@@ -133,6 +134,7 @@ interface Label { text: string; left: number; top: number }
 
 interface Card {
   entry: CollectionEntry;
+  trackNumber: string;
   width: number;
   palette: DifficultyPalette;
   title: string[];
@@ -222,14 +224,15 @@ function labelLayout(context: CanvasRenderingContext2D, tags: string[], noteWidt
   }));
 }
 
-function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, cardWidth: number, score?: ScoreSnapshot): Card {
+function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, orderIndex: number, cardWidth: number, score?: ScoreSnapshot): Card {
   const textWidth = cardWidth - textOffset - insetRight;
   const boxWidth = cardWidth - insetLeft - insetRight;
-  const noteWidth = boxWidth - 20;
+  const noteWidth = boxWidth - 26;
   const palette = paletteFor(entry.difficultyIndex);
+  const trackNumber = String(orderIndex + 1).padStart(2, "0");
 
   context.font = titleFont;
-  const title = wrap(context, displayTitle(entry.title), textWidth - 62);
+  const title = wrap(context, displayTitle(entry.title), textWidth - 68);
 
   context.font = pillFont;
   const diffPill = `${entry.difficulty} · Lv. ${entry.level ?? "—"}`;
@@ -261,7 +264,7 @@ function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, 
     scorePillWidth = Math.min(textWidth, scoreMainWidth + (scoreRt ? 8 + scoreRtWidth : 0) + 16);
   }
 
-  let rightColBottom = insetTop + Math.max(24, title.length * 23) + 6 + 22;
+  let rightColBottom = insetTop + Math.max(26, title.length * 25) + 7 + 23;
   if (targetText) rightColBottom += 19;
   if (scoreMain) rightColBottom += 30;
   const zone1Height = Math.max(insetTop + jacketSize, rightColBottom);
@@ -270,17 +273,18 @@ function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, 
   const comment = wrap(context, entry.comment, noteWidth);
   const labels = labelLayout(context, entry.tags, noteWidth);
   const hasNote = comment.length > 0 || labels.length > 0;
-  const noteInnerHeight = (comment.length ? comment.length * 22 : 0)
-    + (comment.length && labels.length ? 5 : 0)
+  const noteInnerHeight = (comment.length ? comment.length * 24 : 0)
+    + (comment.length && labels.length ? 7 : 0)
     + (labels.length ? labels[labels.length - 1].top + 18 : 0);
-  const zone3Height = hasNote ? noteInnerHeight + 14 : 0;
+  const zone3Height = hasNote ? noteInnerHeight + 18 : 0;
 
   const height = zone1Height
-    + (zone3Height ? 10 + zone3Height : 0)
+    + (zone3Height ? 11 + zone3Height : 0)
     + insetBottom;
 
   return {
     entry,
+    trackNumber,
     width: cardWidth,
     palette,
     title,
@@ -422,39 +426,46 @@ function paintCard(
   strokeRounded(context, x, y, width, height, 13, palette.border, 1.25);
 
   drawJacket(context, theme, card.entry.title, x + insetLeft, y + insetTop, image);
+  rounded(context, x + insetLeft + 4, y + insetTop + 4, 26, 19, 5, "rgba(12, 23, 28, 0.84)");
+  strokeRounded(context, x + insetLeft + 4, y + insetTop + 4, 26, 19, 5, "rgba(255, 219, 115, 0.42)", 1);
+  context.font = indexFont;
+  context.fillStyle = "#ffdb73";
+  context.textAlign = "center";
+  context.fillText(card.trackNumber, x + insetLeft + 17, y + insetTop + 17);
+  context.textAlign = "left";
 
   const left = x + textOffset;
   context.font = titleFont;
   context.fillStyle = "#ffffff";
   context.textAlign = "left";
-  lines(context, card.title, left, y + insetTop + 18, 23);
+  lines(context, card.title, left, y + insetTop + 19, 25);
 
-  rounded(context, x + width - insetRight - 54, y + insetTop, 54, 27, 7, palette.badge);
+  rounded(context, x + width - insetRight - 58, y + insetTop, 58, 28, 7, palette.badge);
   context.textAlign = "center";
-  context.font = `800 16.5px ${face}`;
+  context.font = `800 17px ${face}`;
   context.fillStyle = "#ffffff";
-  context.fillText(card.entry.constant?.toFixed(1) ?? "—", x + width - insetRight - 27, y + insetTop + 19.5);
+  context.fillText(card.entry.constant?.toFixed(1) ?? "—", x + width - insetRight - 29, y + insetTop + 20);
   context.textAlign = "left";
 
-  const pillY = y + insetTop + Math.max(24, card.title.length * 23) + 6;
-  rounded(context, left, pillY, card.diffPillWidth, 22, 6, palette.pillBg);
-  strokeRounded(context, left, pillY, card.diffPillWidth, 22, 6, palette.pillBorder, 1);
+  const pillY = y + insetTop + Math.max(26, card.title.length * 25) + 7;
+  rounded(context, left, pillY, card.diffPillWidth, 23, 6, palette.pillBg);
+  strokeRounded(context, left, pillY, card.diffPillWidth, 23, 6, palette.pillBorder, 1);
   context.font = pillFont;
   context.fillStyle = palette.pillInk;
-  context.fillText(card.diffPill, left + 7, pillY + 15.5);
+  context.fillText(card.diffPill, left + 7, pillY + 16);
 
   const typeX = left + card.diffPillWidth + 6;
-  rounded(context, typeX, pillY, card.typePillWidth, 22, 6, "rgba(255, 255, 255, 0.10)");
-  strokeRounded(context, typeX, pillY, card.typePillWidth, 22, 6, "rgba(255, 255, 255, 0.16)", 1);
+  rounded(context, typeX, pillY, card.typePillWidth, 23, 6, "rgba(255, 255, 255, 0.10)");
+  strokeRounded(context, typeX, pillY, card.typePillWidth, 23, 6, "rgba(255, 255, 255, 0.16)", 1);
   context.font = typePillFont;
   context.fillStyle = "#cfe9e2";
-  context.fillText(card.typePill, typeX + 6, pillY + 15.5);
+  context.fillText(card.typePill, typeX + 6, pillY + 16);
 
-  let infoY = pillY + 22;
+  let infoY = pillY + 23;
   if (card.targetText) {
     context.font = statFont;
-    context.fillStyle = "#9ad9c8";
-    context.fillText(card.targetText, left, infoY + 16);
+    context.fillStyle = "#8fc7ba";
+    context.fillText(card.targetText, left, infoY + 15.5);
     infoY += 19;
   }
 
@@ -472,22 +483,23 @@ function paintCard(
   }
 
   if (card.zone3Height > 0) {
-    const noteTop = y + card.zone1Height + 10;
-    rounded(context, x + insetLeft, noteTop, boxWidth, card.zone3Height, 8, "rgba(255, 255, 255, 0.08)");
-    strokeRounded(context, x + insetLeft, noteTop, boxWidth, card.zone3Height, 8, "rgba(255, 255, 255, 0.13)", 1);
+    const noteTop = y + card.zone1Height + 11;
+    rounded(context, x + insetLeft, noteTop, boxWidth, card.zone3Height, 9, "rgba(255, 255, 255, 0.10)");
+    strokeRounded(context, x + insetLeft, noteTop, boxWidth, card.zone3Height, 9, "rgba(158, 232, 208, 0.24)", 1);
+    rounded(context, x + insetLeft + 2, noteTop + 6, 3, card.zone3Height - 12, 2, theme.strip);
 
-    let cursorY = noteTop + 7;
+    let cursorY = noteTop + 9;
     if (card.comment.length) {
       context.font = commentFont;
-      context.fillStyle = "#edf5f3";
-      lines(context, card.comment, x + insetLeft + 10, cursorY + 16, 22);
-      cursorY += card.comment.length * 22 + 5;
+      context.fillStyle = "#f5fbf9";
+      lines(context, card.comment, x + insetLeft + 14, cursorY + 17, 24);
+      cursorY += card.comment.length * 24 + 7;
     }
     if (card.labels.length) {
       context.font = tagFont;
       context.fillStyle = "#ffdb73";
       for (const label of card.labels) {
-        context.fillText(label.text, x + insetLeft + 10 + label.left, cursorY + 13 + label.top);
+        context.fillText(label.text, x + insetLeft + 14 + label.left, cursorY + 13 + label.top);
       }
     }
   }
@@ -608,11 +620,12 @@ export async function createPoster(
   const scores = resolved.scores;
   const groupByLevel = Boolean(resolved.groupByLevel);
   const count = entries.length;
-  const columns = count === 1 ? 1 : count <= 8 ? 2 : count <= 18 ? 3 : count <= 32 ? 4 : Math.min(6, Math.ceil(Math.sqrt(count / 3)));
-  const baseCardWidth = columns === 1 ? 540 : 450;
+  const columns = count <= 12 ? 1 : count <= 36 ? 2 : 3;
+  const baseCardWidth = columns === 1 ? 640 : columns === 2 ? 460 : 440;
   const innerWidth = columns * baseCardWidth + (columns - 1) * gap;
   const width = innerWidth + margin * 2;
   const theme = themes[region];
+  const entryIndex = new Map(entries.map((entry, idx) => [entry.key, idx]));
 
   const headerPills = buildHeaderPills(context, theme, entries, scores);
   const pillsTotalWidth = headerPills.reduce((sum, pill) => sum + pill.width, 0) + Math.max(0, headerPills.length - 1) * 8;
@@ -632,7 +645,7 @@ export async function createPoster(
       for (let col = 1; col < colCount; col += 1) {
         if (colTops[col] < colTops[bestCol]) bestCol = col;
       }
-      const card = measureCard(context, entry, colWidth, scores?.[entry.key]);
+      const card = measureCard(context, entry, entryIndex.get(entry.key) ?? 0, colWidth, scores?.[entry.key]);
       placedCards.push({
         x: margin + bestCol * (colWidth + gap),
         y: colTops[bestCol],
