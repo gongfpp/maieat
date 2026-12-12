@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { trackEvent } from "./analytics";
 import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, normalizeQuery, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
@@ -6,7 +7,63 @@ import { mergeScores, moveChart, removeChart, toggleChart } from "./collection";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import type { DrawerMode } from "./CollectionDrawer";
 const loadDrawer = () => import("./CollectionDrawer");
-const CollectionDrawer = lazy(() => loadDrawer().then((m) => ({ default: m.CollectionDrawer })));
+const prefetchDrawer = () => { void loadDrawer().catch(() => {}); };
+const createLazyDrawer = () => lazy(() => loadDrawer().then((m) => ({ default: m.CollectionDrawer })));
+
+class DrawerErrorBoundary extends Component<
+  { children: ReactNode; onRetry: () => void; onClose: () => void },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div className="drawer-fallback-overlay" onClick={(e) => { if (e.target === e.currentTarget) this.props.onClose(); }}>
+        <div className="drawer-fallback-panel" role="dialog" aria-modal="true" aria-label={t("面板加载失败")}>
+          <div className="drawer-header">
+            <div>
+              <h2>{t("面板加载失败")}</h2>
+            </div>
+            <button type="button" className="button" onClick={this.props.onClose}>{t("关闭")}</button>
+          </div>
+          <div className="drawer-entries drawer-error-body">
+            <p role="alert">{t("面板加载失败，可能是网络中断或网站已更新。")}</p>
+            <div className="task-actions">
+              <button type="button" className="button primary" onClick={this.props.onRetry}>{t("重试加载")}</button>
+              <button type="button" className="button" onClick={() => location.reload()}>{t("刷新页面")}</button>
+              <button type="button" className="button" onClick={this.props.onClose}>{t("关闭")}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}
+
+function DrawerFallback({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="drawer-fallback-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="drawer-fallback-panel" role="dialog" aria-modal="true" aria-busy="true" aria-label={t("正在加载面板…")}>
+        <div className="drawer-header">
+          <div>
+            <h2>{t("正在加载面板…")}</h2>
+          </div>
+          <button type="button" className="button" onClick={onClose}>{t("关闭")}</button>
+        </div>
+        <div className="drawer-entries" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="collection-entry drawer-skeleton-entry">
+              <span className="skeleton-block skeleton-title" />
+              <span className="skeleton-block skeleton-sub" />
+              <span className="skeleton-block drawer-skeleton-box" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 import { ExamplePosterDialog } from "./ExamplePosterDialog";
 import { FeedbackWidget } from "./FeedbackWidget";
 import { Icon } from "./Icon";
@@ -108,6 +165,12 @@ export function App() {
   const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(
     () => new URLSearchParams(location.search).get("panel") === "import" ? "import" : null,
   );
+  const [LazyDrawer, setLazyDrawer] = useState(createLazyDrawer);
+  const [drawerRetryKey, setDrawerRetryKey] = useState(0);
+  function retryDrawer() {
+    setLazyDrawer(() => createLazyDrawer());
+    setDrawerRetryKey((value) => value + 1);
+  }
   const [expanded, setExpanded] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -273,8 +336,8 @@ export function App() {
         className="button header-utility"
         type="button"
         title={t("导入落雪或水鱼成绩，在曲库和清单中对照个人达成率")}
-        onPointerEnter={() => void loadDrawer()}
-        onFocus={() => void loadDrawer()}
+        onPointerEnter={prefetchDrawer}
+        onFocus={prefetchDrawer}
         onClick={() => openDrawer("import")}
       ><Icon name="upload" size={15}/>{t("导入成绩")}</button>
   </>;
@@ -315,8 +378,8 @@ export function App() {
               aria-label={cloud.account ? t("云端同步") : t("账号")}
               type="button"
               title={t("登录后可跨设备同步推荐清单与成绩，不登录也可直接使用")}
-              onPointerEnter={() => void loadDrawer()}
-              onFocus={() => void loadDrawer()}
+              onPointerEnter={prefetchDrawer}
+              onFocus={prefetchDrawer}
               onClick={() => openDrawer("account")}
             >
               <Icon name="user" /><span>{cloud.account ? t("云端同步") : t("账号")}</span>
@@ -495,6 +558,9 @@ export function App() {
                   </select>
                 </label>
               </div>
+              {!returning && collection.entries.length === 0 && (
+                <p className="mobile-first-hint">{t("点击卡片或勾选框加入下方清单")}</p>
+              )}
               {listed.length ? (
                 <div className="chart-grid" key={region}>
                   {listed.map((entry) => <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} score={collection.scores[entry.key]}
@@ -606,14 +672,14 @@ export function App() {
             </div>
           )}
           <div className="collection-bar-actions">
-            <button className="button" type="button" onPointerEnter={() => void loadDrawer()} onFocus={() => void loadDrawer()} onClick={() => openDrawer("entries")}><Icon name="list"/>{t("编辑清单")}</button>
+            <button className="button" type="button" onPointerEnter={prefetchDrawer} onFocus={prefetchDrawer} onClick={() => openDrawer("entries")}><Icon name="list"/>{t("编辑清单")}</button>
             <button
               className="button primary"
               type="button"
               disabled={!collection.entries.length}
               title={collection.entries.length ? t("生成 PNG 推荐长图") : t("请先勾选至少 1 张谱面")}
-              onPointerEnter={() => void loadDrawer()}
-              onFocus={() => void loadDrawer()}
+              onPointerEnter={prefetchDrawer}
+              onFocus={prefetchDrawer}
               onClick={() => openDrawer("poster")}
             ><Icon name="photo"/>{t("生成推荐图")}</button>
           </div>
@@ -621,29 +687,31 @@ export function App() {
       </section>
       <FeedbackWidget region={region} open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       {drawerMode && (
-        <Suspense fallback={<div className="drawer-loading-backdrop" role="status" aria-live="polite" />}>
-          <CollectionDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
-            cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
-            onImport={(scores) => setCollection((current) => {
-              const combined = mergeScores(current.scores, scores);
-              return combined === current.scores ? current : { ...current, scores: combined };
-            })}
-            onRestore={(entry, index, manualOrder) => setCollection(current => {
-              if (current.entries.some(item => item.key === entry.key)) return current;
-              const entries = [...current.entries];
-              entries.splice(index, 0, entry);
-              return { ...current, entries, manualOrder: current.manualOrder || manualOrder };
-            })}
-            onRemove={(key) => setCollection((current) => removeChart(current, key))}
-            onRemoveTag={(tag) => setCollection((current) => {
-              if (!current.entries.some((entry) => entry.tags.includes(tag))) return current;
-              const entries = current.entries.map((entry) => entry.tags.includes(tag)
-                ? { ...entry, tags: entry.tags.filter((value) => value !== tag) }
-                : entry);
-              return { ...current, entries };
-            })}
-            onMove={(source, target) => setCollection((current) => moveChart(current, source, target))} />
-        </Suspense>
+        <DrawerErrorBoundary key={drawerRetryKey} onRetry={retryDrawer} onClose={() => setDrawerMode(null)}>
+          <Suspense fallback={<DrawerFallback onClose={() => setDrawerMode(null)} />}>
+            <LazyDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
+              cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
+              onImport={(scores) => setCollection((current) => {
+                const combined = mergeScores(current.scores, scores);
+                return combined === current.scores ? current : { ...current, scores: combined };
+              })}
+              onRestore={(entry, index, manualOrder) => setCollection(current => {
+                if (current.entries.some(item => item.key === entry.key)) return current;
+                const entries = [...current.entries];
+                entries.splice(index, 0, entry);
+                return { ...current, entries, manualOrder: current.manualOrder || manualOrder };
+              })}
+              onRemove={(key) => setCollection((current) => removeChart(current, key))}
+              onRemoveTag={(tag) => setCollection((current) => {
+                if (!current.entries.some((entry) => entry.tags.includes(tag))) return current;
+                const entries = current.entries.map((entry) => entry.tags.includes(tag)
+                  ? { ...entry, tags: entry.tags.filter((value) => value !== tag) }
+                  : entry);
+                return { ...current, entries };
+              })}
+              onMove={(source, target) => setCollection((current) => moveChart(current, source, target))} />
+          </Suspense>
+        </DrawerErrorBoundary>
       )}
     </>
   );

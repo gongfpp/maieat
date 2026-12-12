@@ -7,7 +7,6 @@ import type { Region } from "./catalog";
 import { downloadFile } from "./collection";
 import type { Collection, CollectionEntry } from "./collection";
 import { t } from "./i18n";
-import { createPoster } from "./poster";
 import type { PosterImage } from "./poster";
 import { siteName } from "./site";
 
@@ -110,11 +109,11 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
     setFailed([]);
     setPreviewHidden(false);
     for (const group of groups) {
-      void createPoster(group.region, group.entries, controller.signal, {
+      void import("./poster").then(({ createPoster }) => createPoster(group.region, group.entries, controller.signal, {
         title: debouncedTitle,
         scores: includeScores ? scores : undefined,
         groupByLevel,
-      }).then((poster) => {
+      })).then((poster) => {
         if (controller.signal.aborted) return;
         const url = URL.createObjectURL(poster.file);
         const previous = urls.current.get(poster.region);

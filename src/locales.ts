@@ -495,6 +495,11 @@ const en: Record<string, string> = {
   "最高 Rt {max} · 均分 {avg}%": "Top Rt {max} · Avg {avg}%",
   "均分 {avg}%": "Avg {avg}%",
   "未定级": "Unrated",
+  "面板加载失败": "Could not load panel",
+  "面板加载失败，可能是网络中断或网站已更新。": "Failed to load the panel. Your connection may have dropped or the site was updated.",
+  "重试加载": "Try again",
+  "刷新页面": "Reload page",
+  "正在加载面板…": "Loading panel…",
 };
 
 const ja: Record<string, string> = {
@@ -805,6 +810,11 @@ const ja: Record<string, string> = {
   "最高 Rt {max} · 均分 {avg}%": "最高 Rt {max} · 平均 {avg}%",
   "均分 {avg}%": "平均 {avg}%",
   "未定级": "レベル未定",
+  "面板加载失败": "パネルを読み込めません",
+  "面板加载失败，可能是网络中断或网站已更新。": "パネルの読み込みに失敗しました。通信の中断またはサイト更新の可能性があります。",
+  "重试加载": "再試行",
+  "刷新页面": "ページを再読み込み",
+  "正在加载面板…": "パネルを読み込み中…",
 };
 
 export const messages: Record<Locale, Record<string, string>> = { zh: {}, en, ja };

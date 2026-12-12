@@ -11,28 +11,39 @@
     <link rel="icon" type="image/png" href="/icon.png" />
     <title>{{HOME_HEADING}} | maieat</title>
     <style>
-      body{margin:0;background:#f3f6f5;color:#203b35;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif}
-      .fb-top{height:62px;border-bottom:1px solid #dce6e3;background:#103f37;color:#f4fff8;display:flex;align-items:center;box-shadow:0 2px 8px #103f370f}
+      *{box-sizing:border-box}
+      body{margin:0;min-width:300px;background:#f3f6f5;color:#203b35;font:14px/1.5 "Inter","Microsoft YaHei UI","PingFang SC",sans-serif}
+      .fb-top{height:63px;border-bottom:1px solid #dce6e3;background:#103f37;color:#f4fff8;display:flex;align-items:center;box-shadow:0 2px 8px #103f370f}
       .fb-top-in{width:100%;max-width:1480px;margin:auto;padding:0 32px;display:flex;align-items:center;gap:10px}
-      .fb-brand{display:grid;gap:3px;line-height:1}
-      .fb-brand strong{font-size:24px;font-weight:800;letter-spacing:-.05em}
-      .fb-brand span{color:#ffdb73;font-size:11px;font-weight:600}
-      .fb-shell{max-width:1200px;margin:20px auto 80px;padding:0 28px}
-      .fb-hero{padding:19px 24px;border:1px solid #b9e3d4;border-radius:14px;background:linear-gradient(110deg,#e0f8eb 5%,#c2f3dd 56%,#8fdec9)}
-      .fb-hero .region-label{color:#116b58;font-size:12px;font-weight:750}
-      .fb-hero h1{margin:7px 0;font-size:clamp(23px,2.1vw,32px);color:#0b4037;line-height:1.3;letter-spacing:-.035em}
-      .fb-hero .home-summary{max-width:66ch;margin:6px 0 0;color:#285c51;line-height:1.6}
-      .fb-hero .home-links{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px}
-      .fb-hero .home-links a{color:#24473f;font-weight:650;text-underline-offset:3px}
-      .fb-loading{margin-top:16px;display:grid;gap:12px}
-      .fb-status{margin:0;color:#507268;font-size:13px}
-      .fb-filters{height:112px;border:1px solid #dce6e3;border-radius:12px;background:#ffffff}
+      .fb-brand{display:grid;gap:3px;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif}
+      .fb-brand strong{font-size:25px;font-weight:800;letter-spacing:-.05em}
+      .fb-brand span{color:#ffdb73;font-size:11px;font-weight:650;letter-spacing:0;white-space:nowrap}
+      .fb-layout{display:grid;grid-template-columns:244px minmax(0,1fr);max-width:1480px;min-height:calc(100dvh - 63px);margin:auto}
+      .fb-side{background:#ffffff;border-right:1px solid #dce6e3;padding:23px 17px 100px;display:grid;align-content:start;gap:8px}
+      .fb-side-item{height:36px;border-radius:8px;background:#eef6f2}
+      .fb-side-item:first-child{height:18px;width:52%;margin:0 0 11px 12px;background:#e5f0eb}
+      .fb-shell{min-width:0;padding:20px 28px 112px}
+      .fb-hero{min-height:138px;padding:19px 24px;border:1px solid #b9e3d4;border-radius:14px;background:linear-gradient(110deg,#e0f8eb 5%,#c2f3dd 56%,#8fdec9)}
+      .fb-hero-copy{max-width:60%}
+      .fb-hero .region-label{display:inline-block;color:#116b58;font-size:12px;font-weight:750;letter-spacing:.04em}
+      .fb-hero h1{margin:7px 0;font-size:clamp(23px,2.1vw,32px);color:#0b4037;line-height:1.3;letter-spacing:-.035em;text-wrap:balance}
+      .fb-strip{display:flex;gap:9px;overflow:hidden;padding:12px 1px 14px}
+      .fb-strip-pill{flex:0 0 132px;height:42px;border:1px solid #dce6e3;border-radius:10px;background:#ffffff}
+      .fb-loading{display:grid}
+      .fb-filters{height:140px;border:1px solid #dce6e3;border-radius:12px;background:#ffffff}
+      .fb-status{margin:12px 0 9px;height:32px;display:flex;align-items:center;color:#507268;font-size:12px}
       .fb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;min-height:560px}
       .fb-card{height:88px;border:1px solid #dce6e3;border-radius:10px;background:linear-gradient(90deg,#ffffff 25%,#eef8f3 50%,#ffffff 75%);background-size:200% 100%;animation:fb-pulse 1.5s ease-in-out infinite}
-      .fb-seo{margin-top:120px;opacity:.92}
+      .fb-seo{margin-top:48px;opacity:.92}
+      .fb-seo .home-summary{max-width:66ch;margin:0 0 10px;color:#345f51;line-height:1.6}
+      .fb-seo .home-links{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 0 22px;font-size:12px}
+      .fb-seo .home-links a{color:#2b6e5b;font-weight:600;text-underline-offset:3px}
       @keyframes fb-pulse{0%{background-position:100% 0}100%{background-position:-100% 0}}
-      @media(max-width:940px){.fb-grid{grid-template-columns:1fr}}
-      @media(max-width:700px){.fb-top{height:56px}.fb-top-in{padding:0 12px}.fb-brand strong{font-size:22px}.fb-brand span{display:none}.fb-shell{margin-top:12px;padding:0 12px}.fb-hero{padding:13px 14px;border-radius:13px}.fb-hero h1{font-size:clamp(16px,4.6vw,22px)}}
+      @media(max-width:1160px){.fb-layout{grid-template-columns:210px minmax(0,1fr)}.fb-shell{padding-inline:20px}}
+      @media(max-width:1100px){.fb-brand span{display:none}.fb-shell{padding-inline:16px}.fb-hero-copy{max-width:61%}}
+      @media(max-width:999px){.fb-hero{padding:16px}}
+      @media(max-width:940px){.fb-layout{display:block}.fb-side{display:none}.fb-filters{height:223px}.fb-grid{grid-template-columns:1fr}}
+      @media(max-width:700px){.fb-top{height:57px}.fb-top-in{padding:0 12px}.fb-top-in img{width:30px;height:30px}.fb-brand strong{font-size:22px}.fb-shell{padding:12px 12px 96px}.fb-hero{min-height:106px;padding:13px 14px;border-radius:13px}.fb-hero-copy{max-width:67%}.fb-hero .region-label{font-size:11px}.fb-hero h1{font-size:clamp(16px,4.6vw,22px);margin:4px 0}.fb-strip{gap:7px;padding:10px 0}.fb-strip-pill{flex:0 0 112px;height:38px}.fb-filters{height:180px}.fb-status{margin:9px 0}.fb-card{height:78px}}
       @media(prefers-reduced-motion:reduce){.fb-card{animation:none}}
     </style>
   </head>
@@ -44,31 +55,49 @@
           <span class="fb-brand"><strong>maieat</strong><span class="fb-slogan">maimai 吃分图制作，告诉朋友今天吃什么</span></span>
         </div>
       </header>
-      <main class="fb-shell home-fallback">
-        <div class="fb-hero">
-          <span class="region-label">国服曲库</span>
-          <!-- [GeFei / 哥飞 On-Page SEO 保留说明] 首屏静态 H1、摘要、指南内链及下方 fb-seo 区块专为搜索引擎爬虫与 600+ 字词密度设计，请勿精简或删除 -->
-          <h1>{{HOME_HEADING}}</h1>
-          <p class="home-summary">{{HOME_SUMMARY}}</p>
-          <nav class="home-links" aria-label="曲库与指南">{{HOME_LINKS}}</nav>
-        </div>
-        <div class="fb-loading" aria-busy="true">
-          <div class="fb-filters" aria-hidden="true"></div>
-          <p class="fb-status" role="status">正在加载国服曲库…</p>
-          <div class="fb-grid" aria-hidden="true">
-            <div class="fb-card"></div>
-            <div class="fb-card"></div>
-            <div class="fb-card"></div>
-            <div class="fb-card"></div>
-            <div class="fb-card"></div>
-            <div class="fb-card"></div>
+      <div class="fb-layout">
+        <aside class="fb-side" aria-hidden="true">
+          <div class="fb-side-item"></div>
+          <div class="fb-side-item"></div>
+          <div class="fb-side-item"></div>
+          <div class="fb-side-item"></div>
+          <div class="fb-side-item"></div>
+          <div class="fb-side-item"></div>
+        </aside>
+        <main class="fb-shell home-fallback">
+          <div class="fb-hero">
+            <div class="fb-hero-copy">
+              <span class="region-label">国服曲库</span>
+              <!-- [GeFei / 哥飞 On-Page SEO 保留说明] 首屏静态 H1 及下方 fb-seo 区块（摘要、指南内链、资源卡片与 FAQ）专为搜索引擎爬虫与 600+ 字词密度设计，请勿精简或删除 -->
+              <h1>{{HOME_HEADING}}</h1>
+            </div>
           </div>
-        </div>
-        <!-- [GeFei / 哥飞 On-Page SEO 保留说明] 静态资源指南与 FAQ 区块用于确保 JS 渲染前 HTML 文本量 >= 600 字/词，请勿删减 -->
-        <div class="fb-seo">
-          {{HOME_RESOURCES}}
-        </div>
-      </main>
+          <div class="fb-strip" aria-hidden="true">
+            <div class="fb-strip-pill"></div>
+            <div class="fb-strip-pill"></div>
+            <div class="fb-strip-pill"></div>
+            <div class="fb-strip-pill"></div>
+          </div>
+          <div class="fb-loading" aria-busy="true">
+            <div class="fb-filters" aria-hidden="true"></div>
+            <p class="fb-status" role="status">正在加载国服曲库…</p>
+            <div class="fb-grid" aria-hidden="true">
+              <div class="fb-card"></div>
+              <div class="fb-card"></div>
+              <div class="fb-card"></div>
+              <div class="fb-card"></div>
+              <div class="fb-card"></div>
+              <div class="fb-card"></div>
+            </div>
+          </div>
+          <!-- [GeFei / 哥飞 On-Page SEO 保留说明] 静态摘要、指南内链、资源卡片与 FAQ 区块用于确保 JS 渲染前 HTML 文本量 >= 600 字/词，请勿删减 -->
+          <div class="fb-seo">
+            <p class="home-summary">{{HOME_SUMMARY}}</p>
+            <nav class="home-links" aria-label="曲库与指南">{{HOME_LINKS}}</nav>
+            {{HOME_RESOURCES}}
+          </div>
+        </main>
+      </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
