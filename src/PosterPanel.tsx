@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "./Icon";
+import { PosterViewer } from "./PosterViewer";
 import { trackEvent } from "./analytics";
 import { regions } from "./catalog";
 import type { Region } from "./catalog";
@@ -9,7 +11,19 @@ import { createPoster } from "./poster";
 import type { PosterImage } from "./poster";
 import { siteName } from "./site";
 
-interface Preview extends PosterImage { url: string }
+interface Preview extends PosterImage { url: string; request: object }
+
+function useOption(name: string, initial: boolean) {
+  const key = "maieat.poster." + name;
+  const [value, setValue] = useState(() => {
+    try { return (localStorage.getItem(key) ?? String(initial)) === "true"; }
+    catch { return initial; }
+  });
+  return [value, (next: boolean) => {
+    setValue(next);
+    try { localStorage.setItem(key, String(next)); } catch { /* Keep the in-memory setting. */ }
+  }] as const;
+}
 
 const titleStorageKey = "maipick.posterTitle.v1";
 
@@ -47,8 +61,10 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
   const [previewHidden, setPreviewHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [includeScores, setIncludeScores] = useState(true);
-  const [groupByLevel, setGroupByLevel] = useState(false);
+  const [includeScores, setIncludeScores] = useOption("scores", true);
+  const [groupByLevel, setGroupByLevel] = useOption("group", false);
+  const [copied, setCopied] = useState(false);
+  const urls = useRef(new Map<Region, string>());
   const defaultTitle = accountName
     ? t("{name} 推荐你吃这些歌！", { name: accountName })
     : t("推荐你吃这些歌！");
@@ -56,7 +72,20 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
   const effectiveTitle = (customTitle ?? "").trim() || defaultTitle;
   const [debouncedTitle, setDebouncedTitle] = useState(effectiveTitle);
   const region = groups.some((group) => group.region === active) ? active : groups[0]?.region;
-  const poster = region && previews[region];
+  const request = useMemo(() => ({ groups, debouncedTitle, includeScores, groupByLevel, scores }),
+    [groups, debouncedTitle, includeScores, groupByLevel, scores]);
+  const preview = region && previews[region];
+  const poster = preview?.request === request && debouncedTitle === effectiveTitle ? preview : undefined;
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  useEffect(() => {
+    const live = urls.current;
+    return () => { live.forEach(url => URL.revokeObjectURL(url)); live.clear(); };
+  }, []);
 
   function updateCustomTitle(value: string) {
     setCustomTitle(value);
@@ -76,8 +105,8 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
 
   useEffect(() => {
     const controller = new AbortController();
-    const urls: string[] = [];
-    setPreviews({});
+    setNotice("");
+    setCopied(false);
     setFailed([]);
     setPreviewHidden(false);
     for (const group of groups) {
@@ -88,14 +117,16 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       }).then((poster) => {
         if (controller.signal.aborted) return;
         const url = URL.createObjectURL(poster.file);
-        urls.push(url);
-        setPreviews((current) => ({ ...current, [poster.region]: { ...poster, url } }));
+        const previous = urls.current.get(poster.region);
+        urls.current.set(poster.region, url);
+        if (previous) URL.revokeObjectURL(previous);
+        setPreviews((current) => ({ ...current, [poster.region]: { ...poster, url, request } }));
       }).catch(() => {
         if (!controller.signal.aborted) setFailed((current) => [...current, group.region]);
       });
     }
-    return () => { controller.abort(); urls.forEach(URL.revokeObjectURL); };
-  }, [groups, debouncedTitle, includeScores, groupByLevel, scores]);
+    return () => controller.abort();
+  }, [request]);
 
   async function copyImage() {
     if (!poster || busy) return;
@@ -105,6 +136,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
         try {
           await navigator.clipboard.write([new ClipboardItem({ "image/png": poster.file })]);
+          setCopied(true);
           trackEvent("poster_copy", { region: poster.region, count: groups.find((g) => g.region === poster.region)?.entries.length ?? 0, group_by_level: groupByLevel, include_scores: includeScores });
           setNotice(t("图片已复制，粘贴到聊天窗口即可发送。"));
           return;
@@ -153,6 +185,9 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
 
   return (
     <div className="task-panel poster-panel">
+      <div className="poster-meta">
+        <Icon name="note"/>{region && t(regions[region])} · {t("{count} 张谱面", { count: groups.find(g => g.region === region)?.entries.length ?? 0 })}
+      </div>
       <div className="poster-title-field">
         <div className="poster-title-head">
           <label htmlFor="poster-title-input">{t("推荐图标题")}</label>
@@ -192,26 +227,23 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
       {groups.length > 1 && <div className="task-actions" aria-label={t("区服")}>
         {groups.map((group) => <button type="button" className="button poster-region" key={group.region}
           aria-pressed={region === group.region} onClick={() => {
-            setActive(group.region); setNotice(""); setPreviewHidden(false);
+            setActive(group.region); setNotice(""); setCopied(false); setPreviewHidden(false);
           }}>{t(regions[group.region])}</button>)}
       </div>}
-      <div className="task-actions">
-        <button type="button" className="button primary" disabled={!poster}
+      <div className="task-actions export-actions">
+        <button type="button" className="button primary" disabled={!poster || busy}
           onClick={() => {
             if (!poster) return;
             downloadFile(poster.file, poster.file.name);
             trackEvent("poster_download", { region: poster.region, count: groups.find((g) => g.region === poster.region)?.entries.length ?? 0, group_by_level: groupByLevel, include_scores: includeScores });
-          }}>{t("下载图片")}</button>
-        <button type="button" className="button" disabled={!poster || busy} onClick={() => void copyImage()}>{t("复制图片")}</button>
-        <button type="button" className="button" disabled={!poster || busy} onClick={() => void share()}>{t("分享图片")}</button>
+          }}><Icon name="download"/>{t("下载图片")}</button>
+        <button type="button" className="button" disabled={!poster || busy} onClick={() => void copyImage()}><Icon name={copied ? "check" : "copy"}/>{copied ? t("已复制") : t("复制图片")}</button>
+        <button type="button" className="button" disabled={!poster || busy} onClick={() => void share()}><Icon name="share"/>{t("分享图片")}</button>
       </div>
       {(!poster || notice) && <p role="status">{notice || (region && failed.includes(region) ? t("图片生成失败，请返回清单后重试。") : t("正在生成推荐图…"))}</p>}
-      {poster && (previewHidden
+      {preview && (previewHidden
         ? <p role="status">{t("这张长图可下载后查看原图。")}</p>
-        : <a className="poster-original" href={poster.url} target="_blank" rel="noreferrer" aria-label={t("查看推荐图原图")}>
-          <img key={poster.url} src={poster.url} alt={t("推荐清单导出预览")} className="poster-preview"
-            width={poster.width} height={poster.height} onError={() => setPreviewHidden(true)} />
-        </a>)}
+        : <PosterViewer key={region} image={preview} pending={!poster} onError={() => setPreviewHidden(true)} />)}
     </div>
   );
 }

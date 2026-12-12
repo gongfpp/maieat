@@ -124,6 +124,7 @@ test("owner changes invalidate stale editors and reject same-revision writes, in
 test("score feedback counts unique bests and preserves four decimals in the list and PNG", async t => {
   const ctx = await setup(t);
   const p = await open(ctx, "?q=Tell+Your+World&panel=import");
+  await p.locator(".paste-scores summary").click();
   async function submit(values, message) {
     const rows = values.map(([difficulty, score]) => `100,sd,${difficulty},${score}`);
     await p.fill("dialog textarea", ["song_id,type,level_index,achievements", ...rows].join("\n"));
@@ -150,7 +151,7 @@ test("score feedback counts unique bests and preserves four decimals in the list
     };
   });
   await button(p.locator("dialog"), "生成推荐图");
-  await p.waitForSelector(".poster-original");
+  await p.waitForSelector(".viewer[aria-busy=false] .poster-preview");
   const text = await p.evaluate(() => window.drawn.join("\n"));
   assert.match(text, /100\.4999% \(SSS\)/);
   assert.match(text, /99\.9999% \(SS\+\)/);
@@ -220,4 +221,76 @@ test("the legacy guest list migrates once and a missing account snapshot cannot 
   await button(p, "编辑清单");
   assert.equal(await p.locator("dialog textarea").first().inputValue(), "迁移前的评价");
   assert.deepEqual(await account(ctx), first);
+});
+
+test("mobile layout, selection, filtering, undo and paging keep the catalog usable", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await p.setViewportSize({ width: 390, height: 844 });
+  const visibleCharts = await p.evaluate(() => {
+    const bottom = document.querySelector(".collection-bar").getBoundingClientRect().top;
+    return Array.from(document.querySelectorAll(".chart-card")).filter(card => card.getBoundingClientRect().bottom <= bottom).length;
+  });
+  assert.ok(visibleCharts >= 2);
+  const second = p.locator(".chart-card").nth(1);
+  const before = (await second.boundingBox()).y;
+  await pick(p, 0);
+  assert.equal((await second.boundingBox()).y, before);
+  await pick(p, 1);
+  await button(p, "编辑清单");
+  const rows = p.locator(".drawer-entries article");
+  await rows.first().locator("textarea").fill("需要保留的手序");
+  await rows.first().locator(".tag-editor button").first().click();
+  await rows.nth(1).locator(".entry-toggle").click();
+  assert.equal(await rows.locator("textarea").count(), 1);
+  await rows.first().locator(".entry-more").click();
+  await button(p, "移除");
+  await count(p, 1);
+  await button(p, "撤销移除");
+  await count(p, 2);
+  assert.equal(await rows.first().locator(".note-snippet").innerText(), "需要保留的手序");
+  assert.equal(await rows.first().locator(".entry-tags span").count(), 1);
+  await button(p, "关闭");
+  await button(p, "筛选");
+  await button(p, "10");
+  await button(p, "收起");
+  assert.ok(await p.getByRole("button", { name: "10", exact: true }).isVisible());
+  await button(p, "清空筛选");
+  await button(p, "下一页");
+  await p.waitForFunction(() => {
+    const top = document.querySelector(".results-bar").getBoundingClientRect().top;
+    return top >= document.querySelector(".top-bar").getBoundingClientRect().bottom && top < 100;
+  });
+  await button(p, "更多工具");
+  await button(p, "意见反馈");
+  await p.waitForSelector(".feedback-dialog[open]");
+});
+
+test("poster review supports zoom, blocks stale PNGs and remembers the layout", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await pick(p, 0);
+  await pick(p, 1);
+  await button(p, "生成推荐图");
+  const image = p.locator(".viewer > .zoom-frame img");
+  const old = await image.getAttribute("src");
+  await p.fill("#poster-title-input", "今日选曲");
+  assert.equal(await p.getByRole("button", { name: "下载图片" }).isDisabled(), true);
+  await p.waitForFunction(old => document.querySelector(".viewer > .zoom-frame img")?.src !== old, old);
+  await button(p, "全屏");
+  const full = p.locator(".full-preview[open]");
+  await full.locator(".zoom-frame[data-zoomed=true]").waitFor();
+  await button(full, "整图");
+  await full.locator(".zoom-frame[data-zoomed=false]").waitFor();
+  await button(full, "放大");
+  assert.ok(await full.locator(".zoom-frame").evaluate(el => el.scrollWidth > el.clientWidth));
+  await p.keyboard.press("Escape");
+  await full.waitFor({ state: "hidden" });
+  assert.ok(await p.locator(".collection-drawer[open]").isVisible());
+  await p.getByLabel("按等级分组").check();
+  await p.waitForSelector(".viewer[aria-busy=false]");
+  await button(p, "关闭");
+  await button(p, "生成推荐图");
+  assert.ok(await p.getByLabel("按等级分组").isChecked());
 });

@@ -11,8 +11,7 @@ const categoryOptions = [
   "其他",
 ] as const;
 
-export function FeedbackWidget({ region }: { region: Region }) {
-  const [open, setOpen] = useState(false);
+export function FeedbackWidget({ region, open, onClose }: { region: Region; open: boolean; onClose: () => void }) {
   const [category, setCategory] = useState<string>(categoryOptions[0]);
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
@@ -33,7 +32,7 @@ export function FeedbackWidget({ region }: { region: Region }) {
   }, [open]);
 
   function close() {
-    setOpen(false);
+    onClose();
     setNotice("");
     setQqCopied(false);
   }
@@ -95,21 +94,6 @@ export function FeedbackWidget({ region }: { region: Region }) {
 
   return (
     <>
-      <button
-        type="button"
-        className="feedback-fab"
-        aria-label={t("意见反馈")}
-        title={t("意见反馈")}
-        onClick={() => {
-          setOpen(true);
-          trackEvent("feedback_open", { region });
-        }}
-      >
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M2.5 3.5h11v7.5H6.5l-3 2.5v-2.5h-1z" />
-        </svg>
-        <span>{t("反馈")}</span>
-      </button>
       {open && (
         <dialog
           ref={dialog}

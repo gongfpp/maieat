@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartEntry, Region } from "./catalog";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
+import { Icon } from "./Icon";
+import { Jacket } from "./Jacket";
 import { t } from "./i18n";
 import { createPoster } from "./poster";
 import type { PosterImage } from "./poster";
@@ -67,9 +69,11 @@ function buildSampleEntries(region: Region, catalog: ChartEntry[]): CollectionEn
   ));
 }
 
-export function ExamplePosterDialog({ region, catalog, onClose }: {
+export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: {
   region: Region;
   catalog: ChartEntry[];
+  open: boolean;
+  onOpen: () => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -84,13 +88,22 @@ export function ExamplePosterDialog({ region, catalog, onClose }: {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (!open) return;
     const modal = dialog.current!;
     modal.showModal();
     return () => modal.close();
-  }, []);
+  }, [open]);
 
+  const [wide, setWide] = useState(() => matchMedia("(min-width: 1000px)").matches);
   useEffect(() => {
-    if (!sampleEntries.length) return;
+    const query = matchMedia("(min-width: 1000px)");
+    const change = () => setWide(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  const renderPreview = wide || open;
+  useEffect(() => {
+    if (!renderPreview || !sampleEntries.length) return;
     const controller = new AbortController();
     let objectUrl = "";
     setPreview(null);
@@ -111,10 +124,19 @@ export function ExamplePosterDialog({ region, catalog, onClose }: {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [region, sampleEntries, sampleScores]);
+  }, [region, sampleEntries, sampleScores, renderPreview]);
 
   return (
-    <dialog
+    <>
+    <button type="button" className="example-trigger" disabled={!catalog.length} onClick={onOpen}>
+      <span className="example-label"><Icon name="photo" size={15}/>{t("看成品示例")}<Icon name="arrow" size={14}/></span>
+      <span className="cover-art" aria-hidden="true">
+        <span className="record" />
+        {sampleEntries.slice(0, 2).map(entry => <Jacket entry={entry} key={entry.key} />)}
+        {wide && preview && <img className="sample-print" src={preview.url} alt="" />}
+      </span>
+    </button>
+    {open && <dialog
       ref={dialog}
       className="modal-dialog example-dialog"
       aria-labelledby="example-poster-title"
@@ -155,6 +177,7 @@ export function ExamplePosterDialog({ region, catalog, onClose }: {
           <button type="button" className="button primary" onClick={onClose}>{t("开始勾选谱面")}</button>
         </footer>
       </section>
-    </dialog>
+    </dialog>}
+    </>
   );
 }

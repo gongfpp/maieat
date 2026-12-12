@@ -5,6 +5,8 @@ import { SharePage } from "./Share";
 import { locale, localeMeta, t } from "./i18n";
 import { migrateCollection } from "./useCloudCollection";
 import "./styles.css";
+import "./catalog-ui.css";
+import "./drawer-ui.css";
 
 const shared = location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)\/?$/);
 document.documentElement.lang = localeMeta[locale].htmlLang;

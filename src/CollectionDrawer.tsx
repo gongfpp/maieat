@@ -5,6 +5,7 @@ import { downloadCollection } from "./collection";
 import type { Collection, CollectionEntry, ScoreSnapshot } from "./collection";
 import type { ChartEntry, Region } from "./catalog";
 import type { useCloudCollection } from "./useCloudCollection";
+import { Icon } from "./Icon";
 import { Jacket } from "./Jacket";
 import { AccountPanel } from "./AccountPanel";
 import { PosterPanel } from "./PosterPanel";
@@ -28,6 +29,7 @@ interface Props {
   onChange: (mode: DrawerMode) => void;
   onImport: (scores: Record<string, ScoreSnapshot>) => void;
   onClose: () => void;
+  onRestore: (entry: CollectionEntry, index: number, manualOrder: boolean) => void;
   onRemove: (key: string) => void;
   onUpdate: (key: string, update: Partial<Pick<CollectionEntry, "comment" | "tags">>) => void;
   onRemoveTag: (tag: string) => void;
@@ -43,13 +45,37 @@ interface Drag {
   target: string | null;
 }
 
-export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode, onChange, onImport, onClose, onRemove, onUpdate, onRemoveTag, onMove }: Props) {
+export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode, onChange, onImport, onClose, onRemove, onRestore, onUpdate, onRemoveTag, onMove }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const positions = useRef<Map<string, number> | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(entries[0]?.key ?? null);
+  const [actions, setActions] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ entry: CollectionEntry; index: number; manualOrder: boolean }>();
+  const anchor = useRef<{ key: string; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!removed) return;
+    const timer = window.setTimeout(() => setRemoved(undefined), 6000);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
+
+  useLayoutEffect(() => {
+    if (!anchor.current || !list.current) return;
+    const selected = Array.from(list.current.querySelectorAll<HTMLElement>("[data-entry-key]"))
+      .find(card => card.dataset.entryKey === anchor.current!.key);
+    if (selected) {
+      const box = selected.getBoundingClientRect();
+      const bounds = list.current.getBoundingClientRect();
+      const y = Math.max(bounds.top + 8, Math.min(anchor.current.y, bounds.bottom - box.height - 8));
+      list.current.scrollTop += box.top - y;
+    }
+    anchor.current = null;
+  }, [expanded]);
+
   const [customTags, setCustomTags] = useState(readCustomTags);
   const pool = useMemo(() => [...new Set([...presetTags, ...customTags, ...entries.flatMap((entry) => entry.tags)])],
     [customTags, entries]);
@@ -59,9 +85,14 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
     saveCustomTags(tags);
   }
 
-  function move(source: string, destination: string) {
+  function rememberPositions() {
     const cards = list.current?.querySelectorAll<HTMLElement>("[data-entry-key]");
     if (cards) positions.current = new Map(Array.from(cards, (card) => [card.dataset.entryKey!, card.getBoundingClientRect().top]));
+  }
+
+  function move(source: string, destination: string) {
+    setActions(null);
+    rememberPositions();
     onMove(source, destination);
   }
 
@@ -122,12 +153,21 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
     return () => panel.close();
   }, []);
 
+  const draggedIndex = dragged ? entries.findIndex(entry => entry.key === dragged) : -1;
   return (
     <dialog
       ref={dialog}
       className="collection-drawer"
+      data-panel={mode}
+      onPointerDown={event => {
+        if (!(event.target as Element).closest(".entry-actions,.entry-options")) setActions(null);
+      }}
       aria-labelledby="collection-title"
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        if (actions) setActions(null); else onClose();
+      }}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -161,21 +201,34 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
           {entries.length === 0 && <p className="notice">{t("从曲库勾选谱面后，就能在这里编辑推荐。")}</p>}
           {entries.map((entry, index) => {
             const title = displayTitle(entry.title);
+            const editing = expanded === entry.key;
             return (
               <article
                 className="collection-entry"
                 key={entry.key}
                 data-entry-key={entry.key}
                 data-dragging={dragged === entry.key}
+                data-editing={editing}
                 data-drop-target={target === entry.key}
+                data-insert={target === entry.key ? (draggedIndex < index ? "below" : "above") : undefined}
               >
                 <div className="entry-heading">
-                  <Jacket entry={entry} />
-                  <div className="entry-song">
-                    <h3>{title}</h3>
-                    <p>{t(regions[entry.region])} · {t(types[entry.type])} · {entry.difficulty} · Lv. {entry.level ?? "—"}</p>
-                    {scores[entry.key] && <p className="imported-score">{t("个人达成率")} {scores[entry.key].achievement.toFixed(4)}%</p>}
-                  </div>
+                  <button type="button" className="entry-toggle" aria-expanded={editing}
+                    onClick={event => {
+                      anchor.current = { key: entry.key, y: event.currentTarget.closest("article")!.getBoundingClientRect().top };
+                      setExpanded(editing ? null : entry.key);
+                    }}>
+                    <Jacket entry={entry} />
+                    <span className="entry-song">
+                      <strong>{title}</strong>
+                      <small>{t(regions[entry.region])} · {t(types[entry.type])} · {entry.difficulty} · Lv. {entry.level ?? "—"}</small>
+                      {scores[entry.key] && <small className="imported-score">{t("个人达成率")} {scores[entry.key].achievement.toFixed(4)}%</small>}
+                      {!editing && entry.comment && <span className="note-snippet">{entry.comment}</span>}
+                      {!editing && !!entry.tags.length && <span className="entry-tags">{entry.tags.map(tag =>
+                        <span key={tag}>{presetTags.includes(tag) ? t(tag) : tag}</span>)}</span>}
+                    </span>
+                    <Icon name="down" size={16}/>
+                  </button>
                   <div className="entry-actions">
                     <span
                       className="drag-handle"
@@ -187,28 +240,44 @@ export function CollectionDrawer({ entries, scores, region, catalog, cloud, mode
                       onPointerCancel={(event) => finishDrag(event, false)}
                       onLostPointerCapture={(event) => finishDrag(event, false)}
                     >⠿</span>
-                    <button type="button" title={t("置顶")} aria-label={t("置顶 {title}", { title })} disabled={index === 0}
-                      onClick={() => move(entry.key, entries[0].key)}>⤒</button>
-                    <button type="button" title={t("置底")} aria-label={t("置底 {title}", { title })} disabled={index + 1 === entries.length}
-                      onClick={() => move(entry.key, entries[entries.length - 1].key)}>⤓</button>
-                    <button type="button" title={t("移除")} aria-label={t("移除 {title}", { title })}
-                      onClick={() => onRemove(entry.key)}>×</button>
+                    <button className="entry-more" type="button" aria-label={t("更多操作")} aria-expanded={actions === entry.key}
+                      onClick={() => setActions(actions === entry.key ? null : entry.key)}>•••</button>
                   </div>
                 </div>
-                <label className="entry-comment">
-                  <span className="sr-only">{t("推荐理由 · {title}", { title })}</span>
-                  <textarea value={entry.comment} rows={2} placeholder={t("（选填）写下推荐理由")}
-                    onChange={(event) => onUpdate(entry.key, { comment: event.target.value })} />
-                </label>
-                <TagEditor title={title} tags={entry.tags} pool={pool} onChange={(tags) => onUpdate(entry.key, { tags })} />
+                {actions === entry.key && <div className="entry-options">
+                  <button disabled={!index} onClick={() => move(entry.key, entries[0].key)}>{t("置顶")}</button>
+                  <button disabled={index + 1 === entries.length} onClick={() => move(entry.key, entries[entries.length - 1].key)}>{t("置底")}</button>
+                  <button onClick={() => {
+                    rememberPositions();
+                    setRemoved({ entry, index, manualOrder: cloud.collection.manualOrder });
+                    setActions(null);
+                    onRemove(entry.key);
+                  }}>{t("移除")}</button>
+                </div>}
+                {editing && <div className="entry-editor">
+                  <label className="entry-comment">
+                    <span className="sr-only">{t("推荐理由 · {title}", { title })}</span>
+                    <textarea value={entry.comment} rows={2} placeholder={t("（选填）写下推荐理由")}
+                      onChange={(event) => onUpdate(entry.key, { comment: event.target.value })} />
+                  </label>
+                  <TagEditor title={title} tags={entry.tags} pool={pool} onChange={(tags) => onUpdate(entry.key, { tags })} />
+                </div>}
               </article>
             );
           })}
         </div>
         <footer className="drawer-footer">
+          {removed && <div className="undo-row" role="status">
+            <span>{t("已移除 {title}", { title: displayTitle(removed.entry.title) })}</span>
+            <button type="button" onClick={() => {
+              rememberPositions();
+              onRestore(removed.entry, removed.index, removed.manualOrder);
+              setRemoved(undefined);
+            }}>{t("撤销移除")}</button>
+          </div>}
           <button type="button" className="button" disabled={!entries.length} onClick={() => downloadCollection(entries, scores)}>{t("导出 JSON")}</button>
           <button type="button" className="button" disabled={!entries.length} onClick={() => onChange("share")}>{t("分享清单")}</button>
-          <button type="button" className="button primary" disabled={!entries.length} onClick={() => onChange("poster")}>{t("生成推荐图")}</button>
+          <button type="button" className="button primary" disabled={!entries.length} onClick={() => onChange("poster")}><Icon name="photo"/>{t("生成推荐图")}</button>
         </footer>
         </>}
       </section>

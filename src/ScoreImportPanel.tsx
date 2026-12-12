@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { Icon } from "./Icon";
 import { trackEvent } from "./analytics";
 import { displayTitle, regions, types } from "./catalog";
 import type { ChartEntry, Region } from "./catalog";
@@ -25,6 +26,8 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
   const [approved, setApproved] = useState<Set<number>>(new Set());
   const [limit, setLimit] = useState(batch);
   const [feedback, setFeedback] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [fileName, setFileName] = useState("");
   const [reading, setReading] = useState(false);
   const fileVersion = useRef(0);
   const savedCount = useMemo(() => entries.reduce((count, entry) => count + Number(Boolean(scores[entry.key])), 0), [entries, scores]);
@@ -52,12 +55,14 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
 
   function updateContent(value: string) {
     cancelFileRead();
+    setFileName("");
     setContent(value);
     clearPreview();
   }
 
   async function loadFile(file: File) {
     const version = ++fileVersion.current;
+    setFileName(file.name);
     clearPreview();
     setContent("");
     if (file.size > maxBytes) {
@@ -109,15 +114,7 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
   }
 
   return (
-    <div className="task-panel">
-      <div className="panel-callout">
-        <h3>{t("导入成绩有什么用？会看到什么？")}</h3>
-        <ul>
-          <li>{t("曲库与清单对照达成率：导入后，匹配到的谱面卡片右下角和清单条目会显示个人达成率与 Rating，并解锁按个人 Rating 分和成绩达成率排序，方便挑出打得稳的吃分曲。")}</li>
-          <li>{t("不覆盖推荐评价：导入仅用于选谱参考，你写好的推荐理由、标签和排序都会原样保留。")}</li>
-          <li>{t("分享可控：个人达成率可在生成 PNG 推荐图时选择显示或隐藏，且不会出现在公开只读分享链接里。")}</li>
-        </ul>
-      </div>
+    <div className="task-panel import-panel">
       <div className="import-overview">
         <a href={localeMeta[locale].importGuidePath} target="_blank" rel="noopener">{t("落雪成绩导入指南")} <span aria-hidden="true">↗</span></a>
         <p role="status">{t("当前区服已导入 {count} 张谱面的成绩。", { count: savedCount })} {syncStatus}</p>
@@ -135,7 +132,18 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
         </label>
         <span>{t("匹配{region}曲库", { region: t(regions[region]) })}</span>
       </div>
-      <label className="task-file">{t("上传 JSON 或 CSV")}
+      <label className="task-file" data-dragging={dragging}
+        onDragOver={event => { event.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={event => {
+          event.preventDefault();
+          setDragging(false);
+          const file = event.dataTransfer.files[0];
+          if (file) void loadFile(file);
+        }}>
+        <Icon name="upload" size={26}/>
+        <strong>{fileName || t("上传 JSON 或 CSV")}</strong>
+        <span>{t("点击选择或拖入文件，最大 6 MB")}</span>
         <input type="file" accept=".json,.csv,application/json,text/csv" onChange={(event) => {
           const input = event.currentTarget;
           const file = input.files?.[0];
@@ -143,10 +151,13 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
           input.value = "";
         }} />
       </label>
-      <label className="task-note">{t("或粘贴成绩")}
-        <textarea rows={5} value={content} onChange={(event) => updateContent(event.target.value)}
-          placeholder="song_id,type,level_index,achievements" />
-      </label>
+      <details className="paste-scores">
+        <summary>{t("或粘贴成绩")}</summary>
+        <label className="task-note"><span className="sr-only">{t("或粘贴成绩")}</span>
+          <textarea rows={5} value={content} onChange={(event) => updateContent(event.target.value)}
+            placeholder="song_id,type,level_index,achievements" />
+        </label>
+      </details>
       <div className="import-actions">
         <button className="button" type="button" onClick={preview} disabled={reading || !entries.length || !content.trim()}>{t("预览匹配")}</button>
         <button className="button primary" type="button" onClick={confirm} disabled={reading || !matches.length || !approved.size}>
@@ -178,6 +189,14 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
           {limit < matches.length && <button type="button" className="button" onClick={() => setLimit(limit + batch)}>{t("显示更多")}</button>}
         </>
       )}
+      <details className="panel-callout">
+        <summary>{t("导入成绩有什么用？会看到什么？")}</summary>
+        <ul>
+          <li>{t("曲库与清单对照达成率：导入后，匹配到的谱面卡片右下角和清单条目会显示个人达成率与 Rating，并解锁按个人 Rating 分和成绩达成率排序，方便挑出打得稳的吃分曲。")}</li>
+          <li>{t("不覆盖推荐评价：导入仅用于选谱参考，你写好的推荐理由、标签和排序都会原样保留。")}</li>
+          <li>{t("分享可控：个人达成率可在生成 PNG 推荐图时选择显示或隐藏，且不会出现在公开只读分享链接里。")}</li>
+        </ul>
+      </details>
     </div>
   );
 }
