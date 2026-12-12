@@ -194,3 +194,30 @@ test("scores for both full catalogs sync together and over-limit saves preserve 
   assert.equal(current.revision, 1);
   assert.equal(Object.keys(current.collection.scores).length, total);
 });
+
+test("the legacy guest list migrates once and a missing account snapshot cannot erase cloud data", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await pick(p, 0);
+  await p.waitForFunction(() => localStorage.getItem("maipick.collection.v2:guest"));
+  await p.evaluate(() => {
+    const key = "maipick.collection.v2:guest";
+    const old = JSON.parse(localStorage.getItem(key));
+    old.entries[0].comment = "迁移前的评价";
+    localStorage.setItem("maipick.collection.v1", JSON.stringify(old));
+    localStorage.removeItem(key);
+  });
+  await p.reload();
+  await count(p, 1);
+  await signIn(p, "legacy");
+  const first = await account(ctx);
+  assert.equal(first.collection.entries[0].comment, "迁移前的评价");
+  await p.waitForFunction(id => localStorage.getItem("maipick.cloud.v2:" + id), first.account.id);
+  await p.evaluate(id => localStorage.removeItem("maipick.collection.v2:" + id), first.account.id);
+  await p.reload();
+  await p.getByText("云端同步", { exact: true }).first().waitFor();
+  await count(p, 1);
+  await button(p, "编辑清单");
+  assert.equal(await p.locator("dialog textarea").first().inputValue(), "迁移前的评价");
+  assert.deepEqual(await account(ctx), first);
+});

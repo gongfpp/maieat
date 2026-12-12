@@ -197,7 +197,13 @@ export function useCloudCollection() {
       localSignature = await signature(currentKey);
     }
     if (load !== loadVersion.current) return;
-    const bookmark = readBookmark(bookmarkKey(account.id));
+    // A missing snapshot is not an explicit delete (migration, storage cleanup).
+    let bookmark: Bookmark | null = null;
+    try {
+      if (localStorage.getItem(collectionKey(account.id)) !== null) {
+        bookmark = readBookmark(bookmarkKey(account.id));
+      }
+    } catch { /* Use the available in-memory or cloud copy. */ }
     const next: Link = { account, revision, savedKey: remoteKey, conflict: null };
     let reconciled = cached;
     if (currentKey !== remoteKey) {
