@@ -251,7 +251,7 @@ function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, 
     const rt = chartRating(entry.constant, score.achievement);
     const rank = achievementRank(score.achievement);
     const prefix = localeScorePrefix();
-    scoreMain = `${prefix}${score.achievement.toFixed(2)}% (${rank})`;
+    scoreMain = `${prefix}${score.achievement.toFixed(4)}% (${rank})`;
     context.font = scoreFont;
     scoreMainWidth = Math.ceil(context.measureText(scoreMain).width);
     if (rt !== null) {
@@ -574,7 +574,7 @@ function buildHeaderPills(
       if (rt !== null) maxRating = maxRating === null ? rt : Math.max(maxRating, rt);
     }
     if (matchedCount > 0) {
-      const avg = (sumAchievement / matchedCount).toFixed(2);
+      const avg = (sumAchievement / matchedCount).toFixed(4);
       const text = maxRating !== null
         ? t("最高 Rt {max} · 均分 {avg}%", { max: maxRating, avg })
         : t("均分 {avg}%", { avg });

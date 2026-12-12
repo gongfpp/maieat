@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { t } from "./i18n";
 import { trackEvent } from "./analytics";
 import { collectionKey, mergeScores, readCollection, saveCollection } from "./collection";
 import type { Collection } from "./collection";
@@ -269,7 +270,7 @@ export function useCloudCollection() {
             setLink({ ...current, conflict: latest });
           }
         } else {
-          setError((failure as Error).message);
+          setError(t((failure as Error).message));
         }
       } finally {
         pushing.current = false;

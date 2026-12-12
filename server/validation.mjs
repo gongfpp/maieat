@@ -56,8 +56,11 @@ export function cleanCollection(value) {
   const entries = cleanEntries(value.entries);
   const scores = {};
   if (value.scores !== undefined) {
-    if (!value.scores || typeof value.scores !== "object" || Array.isArray(value.scores)
-      || Object.keys(value.scores).length > 12500) throw new RequestError(400, "成绩格式无效。");
+    if (!value.scores || typeof value.scores !== "object" || Array.isArray(value.scores)) {
+      throw new RequestError(400, "成绩格式无效。");
+    }
+    // Accumulated bests span multiple regions and imports, including retired charts.
+    if (Object.keys(value.scores).length > 50000) throw new RequestError(413, "累计成绩不能超过 50,000 张谱面。");
     for (const [key, score] of Object.entries(value.scores)) {
       if (!key.startsWith('["') || key.length > 240 || !score || !["lxns", "diving-fish", "generic"].includes(score.source)
         || !Number.isFinite(score.achievement) || score.achievement < 0 || score.achievement > 101) {

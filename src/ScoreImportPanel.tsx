@@ -91,16 +91,21 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
 
   function confirm() {
     if (!matches.length || !approved.size) return;
-    const scores: Record<string, ScoreSnapshot> = {};
+    const best: Record<string, ScoreSnapshot> = {};
     for (const index of approved) {
       const { chart, score } = matches[index];
-      if (chart && score && (scores[chart.key]?.achievement ?? -1) < score.achievement) scores[chart.key] = score;
+      if (chart && score && (best[chart.key]?.achievement ?? -1) < score.achievement) best[chart.key] = score;
     }
-    const importedCount = Object.keys(scores).length;
-    onImport(scores);
-    trackEvent("score_import_confirm", { source, region, count: importedCount });
+    let added = 0, improved = 0, unchanged = 0;
+    for (const [key, score] of Object.entries(best)) {
+      if (!scores[key]) added++;
+      else if (score.achievement > scores[key].achievement) improved++;
+      else unchanged++;
+    }
+    if (added + improved) onImport(best);
+    trackEvent("score_import_confirm", { source, region, count: added + improved, added, improved, unchanged });
     clearPreview();
-    setFeedback(t("已导入 {count} 张谱面的成绩。", { count: importedCount }));
+    setFeedback(t("新增 {added} 张，刷新最高成绩 {improved} 张，保留原成绩 {unchanged} 张。", { added, improved, unchanged }));
   }
 
   return (

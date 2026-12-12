@@ -2,7 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -119,4 +119,78 @@ test("owner changes invalidate stale editors and reject same-revision writes, in
   assert.equal(merged.collection.entries.length, 2);
   assert.equal(merged.collection.entries[0].key, first.collection.entries[0].key);
   assert.ok(!merged.collection.entries.some(e => e.key === second.collection.entries[0].key));
+});
+
+test("score feedback counts unique bests and preserves four decimals in the list and PNG", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx, "?q=Tell+Your+World&panel=import");
+  async function submit(values, message) {
+    const rows = values.map(([difficulty, score]) => `100,sd,${difficulty},${score}`);
+    await p.fill("dialog textarea", ["song_id,type,level_index,achievements", ...rows].join("\n"));
+    await button(p, "预览匹配");
+    await button(p, `确认导入 ${rows.length} 条`);
+    await p.getByText(message, { exact: true }).waitFor();
+  }
+  await submit([[3, 100.4999], [3, 98], [2, 97]], "新增 2 张，刷新最高成绩 0 张，保留原成绩 0 张。");
+  await submit([[3, 99], [2, 99.9999], [1, 100.5]], "新增 1 张，刷新最高成绩 1 张，保留原成绩 1 张。");
+  await submit([[3, 100.4999]], "新增 0 张，刷新最高成绩 0 张，保留原成绩 1 张。");
+  await button(p, "关闭");
+  for (const score of ["100.4999%", "99.9999%", "100.5000%"]) {
+    const card = p.locator(".chart-card").filter({ hasText: score });
+    await card.locator("input").check();
+  }
+  await button(p, "编辑清单");
+  await p.locator("dialog textarea").first().fill("这条推荐要保留");
+  await p.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    window.drawn = [];
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      window.drawn.push(args[0]);
+      return draw.apply(this, args);
+    };
+  });
+  await button(p.locator("dialog"), "生成推荐图");
+  await p.waitForSelector(".poster-original");
+  const text = await p.evaluate(() => window.drawn.join("\n"));
+  assert.match(text, /100\.4999% \(SSS\)/);
+  assert.match(text, /99\.9999% \(SS\+\)/);
+  assert.match(text, /100\.5000% \(SSS\+\)/);
+  await button(p, "返回清单");
+  await button(p, "分享清单");
+  await button(p, "生成只读链接");
+  const link = await p.locator("dialog input[readonly]").inputValue();
+  const api = link.replace("/s/", "/api/share/");
+  const shared = await (await ctx.request.get(api)).json();
+  assert.equal(shared.entries[0].comment, "这条推荐要保留");
+  assert.doesNotMatch(JSON.stringify(shared), /achievement|scoreSnapshot|100\.4999/);
+  await button(p, "撤销");
+  await button(p, "确认撤销");
+  await p.getByText("分享已撤销。").waitFor();
+  assert.equal((await ctx.request.get(api)).status(), 404);
+});
+
+test("scores for both full catalogs sync together and over-limit saves preserve the last revision", async t => {
+  const ctx = await setup(t);
+  const { account } = await (await ctx.request.post(origin + "/api/register", { data: { name: "all_scores", password } })).json();
+  const scores = {};
+  for (const region of ["cn", "jp"]) {
+    const catalog = JSON.parse(await readFile(`public/catalog/${region}.json`, "utf8"));
+    for (const song of catalog.songs) for (const chart of song.charts) {
+      const key = JSON.stringify([region, song.id, chart.type, chart.difficultyIndex ?? chart.difficulty]);
+      scores[key] = { source: "generic", achievement: 99.9999 };
+    }
+  }
+  const save = revision => ctx.request.put(origin + "/api/collection", {
+    data: { accountId: account.id, revision, collection: { scores, manualOrder: false, entries: [] } },
+  });
+  const total = Object.keys(scores).length;
+  assert.ok(total > 12500);
+  assert.equal((await save(0)).status(), 200);
+  for (let i = total; i < 50001; i++) scores[JSON.stringify(["cn", "test-" + i, "dx", 1])] = { source: "generic", achievement: 97 };
+  const rejected = await save(1);
+  assert.equal(rejected.status(), 413);
+  assert.match((await rejected.json()).error, /50,000/);
+  const current = await (await ctx.request.get(origin + "/api/account")).json();
+  assert.equal(current.revision, 1);
+  assert.equal(Object.keys(current.collection.scores).length, total);
 });

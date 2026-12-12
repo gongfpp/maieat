@@ -85,7 +85,7 @@ function ChartCard({ entry, checked, score, onToggle }: {
         <span title={t("谱面定数")}>{entry.constant?.toFixed(1) ?? "—"}</span>
         {score && (
           <span className="imported-score" title={rating !== null ? t("导入的个人达成率 · Rating {rating}", { rating }) : t("导入的个人达成率")}>
-            {score.achievement.toFixed(2)}%{rating !== null ? ` · ${rating}` : ""}
+            {score.achievement.toFixed(4)}%{rating !== null ? ` · ${rating}` : ""}
           </span>
         )}
       </div>
