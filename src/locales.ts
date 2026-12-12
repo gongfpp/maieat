@@ -36,6 +36,14 @@ export const localeMeta: Record<Locale, {
   },
 };
 
+/**
+ * [GeFei / 哥飞 On-Page SEO 保留说明 - 请勿精简或删除]
+ * 1. `homeCopies` 中的 `description`、`resources` 与 `faq` 为满足哥飞（GeFei）SEO 规范而刻意保持详尽：
+ *    - `description` 针对各语言 SERP 摘要长度优化（中文 60–90 字、EN 140–155 字符、JA 80–120 字）。
+ *    - `resources` + `faq` 用于保证 zh / en / ja 静态首屏均达到 >= 600 词/汉字的语义体量与长尾词覆盖，
+ *      并与 `vite.config.ts` 中的 FAQPage JSON-LD 结构化数据严格对齐。
+ * 2. 后续 Agent 或人工审阅时，请勿以“文案精简”为由缩短、合并或删减本对象中的 SEO 文案。
+ */
 export const homeCopies: Record<Locale, {
   heading: string;
   summary: string;
@@ -92,6 +100,7 @@ export const homeCopies: Record<Locale, {
   en: {
     heading: "Build your maimai DX score-farming list & poster",
     summary: "Check charts from the catalog, add notes and tags, then export a PNG poster or read-only link for friends.",
+    description: "Filter CN & JP maimai DX charts by level, constant, and difficulty. Build your score-farming list with notes, then export a PNG poster or share link.",
     guides: [
       { href: "/en/guides/13-plus/", label: "13+ farming charts" },
       ...playlistIds.filter((id) => id !== "13-plus").map((id) => ({ href: "/en/guides/" + id + "/", label: playlistTitle(id, "en") })),
@@ -135,6 +144,7 @@ export const homeCopies: Record<Locale, {
   ja: {
     heading: "maimai DX 稼ぎ譜面リスト＆おすすめ画像メーカー",
     summary: "曲庫から譜面をチェックし、コメントとタグを添えて PNG おすすめ画像や共有リンクを作成できます。",
+    description: "中国版・日本版の maimai DX 譜面をレベル・定数・難易度で絞り込み、コメントやタグ付きのおすすめ譜面リストを作成。PNG 稼ぎ譜面画像や共有リンクをワンクリックで書き出せます。",
     guides: [
       { href: "/ja/guides/13-plus/", label: "13+ 稼ぎ譜面" },
       ...playlistIds.filter((id) => id !== "13-plus").map((id) => ({ href: "/ja/guides/" + id + "/", label: playlistTitle(id, "ja") })),

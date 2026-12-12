@@ -92,7 +92,7 @@ export function SharePage({ token }: { token: string }) {
 
   return (
     <>
-      <header className="top-bar">
+      <header className="top-bar share-top-bar">
         <div className="top-inner">
           <a className="brand" href={home}>
             <img src="/icon.png" width="38" height="38" alt="maieat" />

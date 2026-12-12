@@ -61,10 +61,10 @@ a { color: var(--accent-strong); }
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: "Bricolage Grotesque", "Inter", sans-serif;
-  letter-spacing: -.06em;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  letter-spacing: -.05em;
   font-size: 25px;
-  font-weight: 850;
+  font-weight: 800;
 }
 .brand-copy { display: grid; gap: 3px; line-height: 1; }
 .brand-slogan { color: var(--accent); font-size: 11px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
@@ -188,19 +188,45 @@ h1 { margin: 4px 0 0; font-size: clamp(26px, 3vw, 35px); line-height: 1.22; lett
 .home-faq h2 { margin: 0 0 10px; font-size: 18px; }
 .faq-list { display: grid; gap: 8px; }
 .faq-list details {
-  padding: 10px 14px;
+  padding: 11px 14px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--panel);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.faq-list details:hover {
+  border-color: #93cbb5;
+}
+.faq-list details[open] {
+  border-color: #a6d5c3;
+  box-shadow: 0 2px 8px #103f370a;
 }
 .faq-list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
   cursor: pointer;
   font-weight: 700;
   font-size: 13.5px;
   color: #1c4e43;
 }
+.faq-list summary::-webkit-details-marker { display: none; }
+.faq-list summary::after {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  border-right: 1.8px solid #48776b;
+  border-bottom: 1.8px solid #48776b;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 160ms ease;
+}
+.faq-list details[open] summary::after {
+  transform: rotate(-135deg) translateY(-1px);
+}
 .faq-list p {
-  margin: 7px 0 2px;
+  margin: 8px 0 2px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
@@ -280,6 +306,7 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
 .results-bar p { margin: 0; }
 .results-bar strong { color: #1c4e43; font-variant-numeric: tabular-nums; }
 .results-hint { color: #3e6b5e; }
+.results-hint::before { content: " · "; }
 .sort-control { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sort-control select { height: 32px; padding: 0 8px; font-size: 12px; max-width: 240px; }
 .sort-control select option:disabled { color: #8a9b95; }
@@ -326,7 +353,7 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   font-size: 22px;
   font-weight: 750;
 }
-.jacket img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.jacket img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 160ms ease; }
 .jacket img[data-loaded="true"] { opacity: 1; }
 .chart-info { min-width: 0; }
 .chart-info h2, .chart-info p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -383,8 +410,10 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   color: #215749;
   white-space: nowrap;
 }
-.button:not(:disabled):hover { filter: brightness(1.1); }
+.button:not(:disabled):hover { background: #e3f6eb; border-color: #8cc4ad; }
 .button.primary { border-color: transparent; background: var(--accent); color: var(--accent-text); font-weight: 800; }
+.button.primary:not(:disabled):hover { background: #f7ce56; border-color: transparent; box-shadow: 0 2px 8px #293c321c; }
+.button.danger:not(:disabled):hover { background: #ffe4de; border-color: #dfa39c; }
 .collection-bar {
   position: fixed;
   z-index: 3;
@@ -668,7 +697,7 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
 @keyframes result-enter { from { opacity: .25; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
   .collection-drawer[open], .collection-drawer::backdrop, .modal-dialog[open], .modal-dialog::backdrop, .drawer-body .match-list, .skeleton-block { animation: none; }
-  .drawer-entries .collection-entry, .drawer-body .button, .tag-chip, .chart-card { transition: none; }
+  .drawer-entries .collection-entry, .drawer-body .button, .tag-chip, .chart-card, .jacket img, .faq-list details, .faq-list summary::after { transition: none; }
   .drawer-body .button:active, .tag-chip:active { transform: none; }
 }
 .panel-callout {
@@ -738,14 +767,17 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
 }
 @media (max-width: 700px) {
   .top-inner, .collection-bar-inner { padding-inline: 14px; }
-  .top-inner { height: 58px; }
+  .top-inner { height: auto; min-height: 60px; gap: 8px; flex-wrap: wrap; padding-block: 6px; }
+  .top-actions { gap: 4px; flex-wrap: wrap; max-width: 100%; }
   .brand { font-size: 21px; }
   .brand img { width: 34px; height: 34px; }
   .brand-slogan { white-space: normal; line-height: 1.25; font-size: 10.5px; }
+  .region-tabs button { min-width: 42px; min-height: 32px; padding-inline: 6px; }
+  .top-bar .header-utility { padding-inline: 7px; min-height: 35px; font-size: 12px; }
   .layout { display: block; }
   .sidebar { display: none; }
   .content { padding: 17px 12px 104px; }
-  .page-heading { margin-bottom: 14px; flex-direction: column; align-items: stretch; }
+  .page-heading { min-height: 80px; padding: 12px; margin-bottom: 14px; flex-direction: column; align-items: stretch; }
   .mobile-genre { display: block; width: 100%; max-width: 100%; }
   .mobile-genre select { width: 100%; max-width: 100%; }
   .filters { padding: 10px; }
@@ -762,11 +794,6 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   .collection-bar-actions .button { padding-inline: 10px; min-height: 36px; font-size: 12.5px; }
   .drawer-header, .drawer-footer, .drawer-entries { padding-inline: 12px; }
   .shared-grid { grid-template-columns: 1fr; }
-  .top-inner { height: auto; min-height: 60px; gap: 8px; flex-wrap: wrap; padding-block: 6px; }
-  .top-actions { gap: 4px; flex-wrap: wrap; max-width: 100%; }
-  .region-tabs button { min-width: 42px; min-height: 32px; padding-inline: 6px; }
-  .top-bar .header-utility { padding-inline: 7px; min-height: 35px; font-size: 12px; }
-  .page-heading { min-height: 80px; padding: 12px; }
   .drawer-footer { gap: 6px; }
   .drawer-footer .button { padding-inline: 8px; }
 }

@@ -4,7 +4,6 @@ import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { Icon } from "./Icon";
 import { Jacket } from "./Jacket";
 import { t } from "./i18n";
-import { createPoster } from "./poster";
 import type { PosterImage } from "./poster";
 
 interface SampleSpec {
@@ -108,10 +107,11 @@ export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: 
     let objectUrl = "";
     setPreview(null);
     setFailed(false);
-    void createPoster(region, sampleEntries, controller.signal, {
-      title: t("推荐你吃这些歌！"),
-      scores: sampleScores,
-    })
+    void import("./poster")
+      .then(({ createPoster }) => createPoster(region, sampleEntries, controller.signal, {
+        title: t("推荐你吃这些歌！"),
+        scores: sampleScores,
+      }))
       .then((poster) => {
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(poster.file);

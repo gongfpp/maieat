@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { trackEvent } from "./analytics";
 import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, normalizeQuery, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
 import { mergeScores, moveChart, removeChart, toggleChart } from "./collection";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
-import { CollectionDrawer } from "./CollectionDrawer";
 import type { DrawerMode } from "./CollectionDrawer";
+const CollectionDrawer = lazy(() => import("./CollectionDrawer").then((m) => ({ default: m.CollectionDrawer })));
 import { ExamplePosterDialog } from "./ExamplePosterDialog";
 import { FeedbackWidget } from "./FeedbackWidget";
 import { Icon } from "./Icon";
@@ -352,7 +352,8 @@ export function App() {
           <div className={`page-heading catalog-hero${defaultView ? "" : " condensed"}`}>
             <div className="hero-copy">
               <span className="region-label"><Icon name="note" size={14}/>{t("{region}曲库", { region: t(regions[region]) })}</span>
-              <h1>{defaultView ? t("制作你的舞萌 DX 吃分清单") : heading}</h1>
+              {/* SEO: 与 index.html 静态首屏 <h1>（copy.heading）保持一致，避免水合后主标题被截断 */}
+              <h1>{defaultView ? copy.heading : heading}</h1>
               {defaultView && !returning && <p className="hero-hint">{t("选谱、写推荐理由，一键生成推荐图。")}</p>}
             </div>
             {defaultView && <ExamplePosterDialog region={region} catalog={entries} open={exampleOpen}
@@ -444,7 +445,7 @@ export function App() {
                 <p aria-live="polite">
                   {t("共 {count} 张谱面", { count: number.format(filtered.length) })}
                   <strong className="sr-only">{number.format(filtered.length)}</strong>
-                  <span className="results-hint"> · {t("点击卡片或勾选框加入下方清单")}</span>
+                  <span className="results-hint">{t("点击卡片或勾选框加入下方清单")}</span>
                 </p>
                 <label className="sort-control">
                   <span>{t("排序")}</span>
@@ -530,6 +531,8 @@ export function App() {
               </div>
             </div>
           )}
+          {/* [GeFei / 哥飞 On-Page SEO 保留说明] 以下 home-resources 与 home-faq 区块为满足 600+ 字/词体量、
+              长尾词覆盖及与 index.html / FAQPage JSON-LD 的内容一致性而保留，请勿精简或删除。 */}
           {catalog && defaultView && !canReset && <>
             <section className="home-resources" aria-labelledby="home-resources-title">
               <h2 id="home-resources-title">{copy.resources.heading}</h2>
@@ -589,27 +592,29 @@ export function App() {
       </section>
       <FeedbackWidget region={region} open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       {drawerMode && (
-        <CollectionDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
-          cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
-          onImport={(scores) => setCollection((current) => {
-            const combined = mergeScores(current.scores, scores);
-            return combined === current.scores ? current : { ...current, scores: combined };
-          })}
-          onRestore={(entry, index, manualOrder) => setCollection(current => {
-            if (current.entries.some(item => item.key === entry.key)) return current;
-            const entries = [...current.entries];
-            entries.splice(index, 0, entry);
-            return { ...current, entries, manualOrder: current.manualOrder || manualOrder };
-          })}
-          onRemove={(key) => setCollection((current) => removeChart(current, key))}
-          onRemoveTag={(tag) => setCollection((current) => {
-            if (!current.entries.some((entry) => entry.tags.includes(tag))) return current;
-            const entries = current.entries.map((entry) => entry.tags.includes(tag)
-              ? { ...entry, tags: entry.tags.filter((value) => value !== tag) }
-              : entry);
-            return { ...current, entries };
-          })}
-          onMove={(source, target) => setCollection((current) => moveChart(current, source, target))} />
+        <Suspense fallback={null}>
+          <CollectionDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
+            cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
+            onImport={(scores) => setCollection((current) => {
+              const combined = mergeScores(current.scores, scores);
+              return combined === current.scores ? current : { ...current, scores: combined };
+            })}
+            onRestore={(entry, index, manualOrder) => setCollection(current => {
+              if (current.entries.some(item => item.key === entry.key)) return current;
+              const entries = [...current.entries];
+              entries.splice(index, 0, entry);
+              return { ...current, entries, manualOrder: current.manualOrder || manualOrder };
+            })}
+            onRemove={(key) => setCollection((current) => removeChart(current, key))}
+            onRemoveTag={(tag) => setCollection((current) => {
+              if (!current.entries.some((entry) => entry.tags.includes(tag))) return current;
+              const entries = current.entries.map((entry) => entry.tags.includes(tag)
+                ? { ...entry, tags: entry.tags.filter((value) => value !== tag) }
+                : entry);
+              return { ...current, entries };
+            })}
+            onMove={(source, target) => setCollection((current) => moveChart(current, source, target))} />
+        </Suspense>
       )}
     </>
   );

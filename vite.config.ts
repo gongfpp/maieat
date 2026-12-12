@@ -26,6 +26,10 @@ const homeLoadingLabels = {
   ja: "中国版 曲庫を読み込み中…",
 };
 
+/**
+ * [GeFei / 哥飞 On-Page SEO 保留说明]
+ * 生成 WebApplication + FAQPage JSON-LD 结构化数据，供搜索引擎富媒体摘要抓取，请勿删除或精简。
+ */
 function homeSchema(home: string, code: Locale) {
   const copy = homeCopy(code);
   const pageUrl = new URL(localeMeta[code].homePath, home).href;
@@ -58,6 +62,10 @@ function homeSchema(home: string, code: Locale) {
   }).replace(/</g, "\\u003c");
 }
 
+/**
+ * [GeFei / 哥飞 On-Page SEO 保留说明]
+ * 在构建时把指南卡片与 FAQ 注入 zh / en / ja 静态 HTML，确保各语言首页 >= 600 词/汉字，请勿删减。
+ */
 function homeResources(code: Locale) {
   const { resources, faq } = homeCopy(code);
   const resourcesHtml = '<section class="home-resources" aria-labelledby="home-resources-title">' +
