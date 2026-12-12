@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { RequestError, cleanCollection, cleanEntries, textField } from "../../server/validation.mjs";
+import { RequestError, cleanCollection, cleanEntries, textField, requireCollectionOwner } from "../../server/validation.mjs";
 
 const derivePassword = promisify(scrypt);
 const dummyVerifier = Buffer.alloc(64);
@@ -113,6 +113,7 @@ async function loadCollection(db, id) {
 
 async function saveCollection(db, accountId, request) {
   const input = await body(request, 6 * 1024 * 1024);
+  requireCollectionOwner(input, accountId);
   const collection = cleanCollection(input.collection);
   const expected = input.revision;
   if (!Number.isSafeInteger(expected) || expected < 0 || expected === Number.MAX_SAFE_INTEGER) {

@@ -23,11 +23,11 @@ export function mergeScores(current: Collection["scores"], incoming: Collection[
   return merged;
 }
 
-const storageKey = "maipick.collection.v1";
+export const collectionKey = (owner: string) => "maipick.collection.v2:" + owner;
 
-export function readCollection(): Collection {
+export function readCollection(owner: string): Collection {
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = localStorage.getItem(collectionKey(owner));
     if (raw) {
       const saved = JSON.parse(raw);
       if (Array.isArray(saved.entries) && typeof saved.manualOrder === "boolean") {
@@ -40,17 +40,18 @@ export function readCollection(): Collection {
   return { entries: [], manualOrder: false, scores: {} };
 }
 
-export function saveCollection(collection: Collection) {
+export function saveCollection(owner: string, collection: Collection) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(collection));
+    localStorage.setItem(collectionKey(owner), JSON.stringify(collection));
     return true;
   } catch {
     return false;
   }
 }
 
-export function toggleChart(collection: Collection, chart: ChartEntry): Collection {
-  if (collection.entries.some((entry) => entry.key === chart.key)) return removeChart(collection, chart.key);
+export function toggleChart(collection: Collection, chart: ChartEntry, selected: boolean): Collection {
+  if (!selected) return removeChart(collection, chart.key);
+  if (collection.entries.some((entry) => entry.key === chart.key)) return collection;
   const entry = {
     key: chart.key, region: chart.region, songId: chart.songId, title: chart.title,
     artist: chart.artist, genre: chart.genre, jacket: chart.jacket, type: chart.type,

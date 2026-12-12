@@ -43,6 +43,14 @@ export function cleanEntries(entries) {
   });
 }
 
+// A revision only identifies a snapshot within one account. The session cookie
+// can change in another tab while the editor still holds the previous list.
+export function requireCollectionOwner(input, accountId) {
+  if (!input?.accountId || input.accountId !== accountId) {
+    throw new RequestError(412, "登录状态已改变，请刷新页面后再同步。");
+  }
+}
+
 export function cleanCollection(value) {
   if (!value || typeof value.manualOrder !== "boolean") throw new RequestError(400, "清单格式无效。");
   const entries = cleanEntries(value.entries);

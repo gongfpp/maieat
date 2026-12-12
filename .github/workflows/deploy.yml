@@ -24,6 +24,8 @@ jobs:
         run: |
           npm ci
           npm run build
+          npx playwright install --with-deps chromium --only-shell
+          npm test
 
       - name: Prepare Cloudflare release
         run: |

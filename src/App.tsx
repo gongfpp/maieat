@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { trackEvent } from "./analytics";
 import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, normalizeQuery, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
-import { mergeScores, moveChart, readCollection, removeChart, saveCollection, toggleChart } from "./collection";
+import { mergeScores, moveChart, removeChart, toggleChart } from "./collection";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { CollectionDrawer } from "./CollectionDrawer";
 import type { DrawerMode } from "./CollectionDrawer";
@@ -101,15 +101,14 @@ export function App() {
   const [genre, setGenre] = useState(allGenres);
   const [filters, setFilters] = useState(initialFilters);
   const [page, setPage] = useState(1);
-  const [collection, setCollection] = useState(readCollection);
-  const [storageOk, setStorageOk] = useState(true);
+  const cloud = useCloudCollection();
+  const { collection, setCollection, storageOk } = cloud;
   const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(
     () => new URLSearchParams(location.search).get("panel") === "import" ? "import" : null,
   );
   const [exampleOpen, setExampleOpen] = useState(false);
   const [qqCopied, setQqCopied] = useState(false);
   const firstSelectTracked = useRef(false);
-  const cloud = useCloudCollection(collection, setCollection);
   const catalog = catalogs[region];
   const copy = homeCopy(locale);
 
@@ -121,8 +120,6 @@ export function App() {
       .catch(() => { if (!controller.signal.aborted) setFailedRegion(region); });
     return () => controller.abort();
   }, [region, catalog, loadAttempt]);
-
-  useEffect(() => { setStorageOk(saveCollection(collection)); }, [collection]);
 
   const entries = useMemo(() => catalog ? catalogEntries(catalog) : [], [catalog]);
   const selectedKeys = useMemo(() => new Set(collection.entries.map((entry) => entry.key)), [collection.entries]);
@@ -227,6 +224,13 @@ export function App() {
       entries: current.entries.map((entry) => entry.key === key ? { ...entry, ...update } : entry),
     }));
   }
+
+  if (cloud.sessionChanged) return (
+    <main className="notice">
+      <p role="alert">{t("登录状态已改变，请刷新页面后再同步。")}</p>
+      <button className="button primary" onClick={() => location.reload()}>{t("重新加载")}</button>
+    </main>
+  );
 
   return (
     <>
@@ -448,7 +452,7 @@ export function App() {
                         firstSelectTracked.current = true;
                         trackEvent("chart_first_select", { region });
                       }
-                      setCollection((current) => toggleChart(current, entry));
+                      setCollection((current) => toggleChart(current, entry, !selectedKeys.has(entry.key)));
                     }} />)}
                 </div>
               ) : <p className="notice">{t("没有符合条件的谱面。")}</p>}

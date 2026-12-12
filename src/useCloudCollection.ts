@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
 import { trackEvent } from "./analytics";
-import { mergeScores } from "./collection";
+import { collectionKey, mergeScores, readCollection, saveCollection } from "./collection";
 import type { Collection } from "./collection";
 import { api, ApiError } from "./service";
 import type { Account, AccountResponse, CloudVersion } from "./service";
 
-const bookmarkKey = "maipick.cloud.v1";
+const guest = "guest";
+const bookmarkKey = (owner: string) => "maipick.cloud.v2:" + owner;
+const ownerKey = "maipick.owner.v2";
 const sessionFlagKey = "maipick.session.v1";
 const emptyCollection: Collection = { entries: [], manualOrder: false, scores: {} };
 interface Link {
@@ -44,14 +45,14 @@ async function signature(value: string) {
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function readBookmark(): Bookmark | null {
-  try { return JSON.parse(localStorage.getItem(bookmarkKey) ?? "null"); }
+function readBookmark(key: string): Bookmark | null {
+  try { return JSON.parse(localStorage.getItem(key) ?? "null"); }
   catch { return null; }
 }
 
 function saveBookmark(link: Link) {
   void signature(link.savedKey).then((value) => {
-    localStorage.setItem(bookmarkKey, JSON.stringify({ user: link.account.id, revision: link.revision, signature: value }));
+    localStorage.setItem(bookmarkKey(link.account.id), JSON.stringify({ user: link.account.id, revision: link.revision, signature: value }));
   }).catch(() => {});
 }
 
@@ -72,66 +73,152 @@ function writeSessionFlag(value: "0" | "1") {
 function shouldProbeSession() {
   if (hasHintCookie()) return true;
   if (readSessionFlag() === "0") return false;
-  return Boolean(readBookmark());
+  return readSessionFlag() === "1" || Boolean(readBookmark("maipick.cloud.v1"));
 }
 
-export function useCloudCollection(collection: Collection, setCollection: Dispatch<SetStateAction<Collection>>) {
+// Old builds shared one key. Keep an attributed snapshot with its original
+// owner, even if that account has since signed out.
+export function migrateCollection() {
+  try {
+    const old = localStorage.getItem("maipick.collection.v1");
+    if (!old) return;
+    const bookmark = readBookmark("maipick.cloud.v1");
+    const owner = bookmark?.user || guest;
+    if (localStorage.getItem(collectionKey(owner)) !== null) return;
+    localStorage.setItem(collectionKey(owner), old);
+    if (bookmark) localStorage.setItem(bookmarkKey(owner), JSON.stringify(bookmark));
+    localStorage.removeItem("maipick.collection.v1");
+  } catch { /* Keep the original snapshot if storage is full. */ }
+}
+
+function hasContent(value: Collection) {
+  return value.entries.length > 0 || Object.keys(value.scores).length > 0;
+}
+
+export function useCloudCollection() {
+  const [collection, renderCollection] = useState(() => readCollection(guest));
+  const [storageOk, setStorageOk] = useState(true);
+  const [sessionChanged, setSessionChanged] = useState(false);
+  const [guestDraft, setGuestDraft] = useState(false);
+  const owner = useRef(guest);
+  const persisted = useRef(true);
+  const pendingEdits = useRef<Array<(value: Collection) => Collection>>([]);
   const [link, setLink] = useState<Link | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const local = useRef(collection);
-  local.current = collection;
+
   const currentLink = useRef(link);
   currentLink.current = link;
   const loadVersion = useRef(0);
   const pushing = useRef(false);
   const localKey = useMemo(() => comparable(collection), [collection]);
 
-  const connect = useCallback(async (result: AccountResponse) => {
+  const show = useCallback((value: Collection) => {
+    local.current = value;
+    renderCollection(value);
+  }, []);
+
+  const store = useCallback((value: Collection) => {
+    persisted.current = saveCollection(owner.current, value);
+    setStorageOk(persisted.current);
+    show(value);
+    return persisted.current;
+  }, [show]);
+
+  const flushGuest = useCallback(() => {
+    const edits = pendingEdits.current.splice(0);
+    if (!edits.length || owner.current !== guest) return;
+    const latest = readCollection(guest);
+    store(edits.reduce((value, edit) => edit(value), latest));
+  }, [store]);
+
+  // Keep inputs responsive while serializing guest edits across tabs.
+  // Always apply the operations to the newest list inside the lock.
+  const setCollection = useCallback((edit: (value: Collection) => Collection) => {
+    if (owner.current !== guest || !navigator.locks || !persisted.current) {
+      const base = persisted.current ? readCollection(owner.current) : local.current;
+      store(edit(base));
+      return;
+    }
+    show(edit(local.current));
+    if (pendingEdits.current.push(edit) === 1) {
+      void navigator.locks.request(collectionKey(guest), flushGuest).catch(flushGuest);
+    }
+  }, [show, store, flushGuest]);
+
+  useEffect(() => {
+    function changed(event: StorageEvent) {
+      if (event.key === ownerKey && event.newValue !== owner.current) {
+        ++loadVersion.current;
+        setSessionChanged(true);
+      } else if (event.key === collectionKey(owner.current) && !pendingEdits.current.length && persisted.current) {
+        show(readCollection(owner.current));
+      }
+    }
+    window.addEventListener("storage", changed);
+    window.addEventListener("pagehide", flushGuest);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pagehide", flushGuest);
+    };
+  }, [show, flushGuest]);
+
+  const connect = useCallback(async (result: AccountResponse, explicit = false) => {
     const load = ++loadVersion.current;
     setError("");
     setSessionUnavailable(false);
     if (!result.account) {
       writeSessionFlag("0");
+      if (owner.current !== guest) {
+        owner.current = guest;
+        persisted.current = true;
+        setStorageOk(true);
+        show(readCollection(guest));
+      }
+      setGuestDraft(false);
       setLink(null);
       return;
     }
     writeSessionFlag("1");
     const { account, revision } = result;
-    const remoteKey = comparable(result.collection);
-    let currentKey: string;
-    let localSignature: string;
-    do {
-      currentKey = comparable(local.current);
-      localSignature = await signature(currentKey);
-      if (load !== loadVersion.current) return;
-    } while (currentKey !== comparable(local.current));
-    const bookmark = readBookmark();
-    const next: Link = { account, revision, savedKey: remoteKey, conflict: null };
-    const sameAccount = bookmark?.user === account.id;
-    const localUnchanged = sameAccount && bookmark.signature === localSignature;
     const remote = result.collection ?? emptyCollection;
-    const belongsToOtherAccount = Boolean(bookmark && !sameAccount);
-    let reconciled = local.current;
+    const remoteKey = comparable(remote);
+    const snapshot = () => owner.current === account.id && !persisted.current ? local.current : readCollection(account.id);
+    let cached = snapshot();
+    let currentKey = comparable(cached);
+    let localSignature = await signature(currentKey);
+    while (currentKey !== comparable(snapshot())) {
+      cached = snapshot();
+      currentKey = comparable(cached);
+      localSignature = await signature(currentKey);
+    }
+    if (load !== loadVersion.current) return;
+    const bookmark = readBookmark(bookmarkKey(account.id));
+    const next: Link = { account, revision, savedKey: remoteKey, conflict: null };
+    let reconciled = cached;
     if (currentKey !== remoteKey) {
-      if (belongsToOtherAccount) {
-        reconciled = remote;
-      } else if (!localUnchanged && sameAccount && bookmark.revision === revision) {
-        reconciled = withScores(reconciled, remote);
-      } else if (localUnchanged || sameList(reconciled, emptyCollection)) {
-        reconciled = withScores(remote, reconciled);
-      } else if (!result.collection || sameList(reconciled, remote)) {
-        reconciled = withScores(reconciled, remote);
+      if (bookmark?.signature === localSignature || (!bookmark && !hasContent(cached))) {
+        reconciled = withScores(remote, cached);
+      } else if (bookmark?.revision === revision || !result.collection || sameList(cached, remote)) {
+        reconciled = withScores(cached, remote);
       } else {
         next.conflict = result;
       }
     }
-    if (reconciled !== local.current) setCollection(reconciled);
+    flushGuest();
+    const draft = owner.current === guest ? (persisted.current ? readCollection(guest) : local.current) : null;
+    const adopt = explicit && draft && !next.conflict && !hasContent(reconciled) && hasContent(draft);
+    if (adopt) reconciled = draft;
+    owner.current = account.id;
+    const saved = store(reconciled);
+    if (adopt && saved && comparable(readCollection(guest)) === comparable(draft)) saveCollection(guest, emptyCollection);
+    setGuestDraft(hasContent(readCollection(guest)));
     if (!next.conflict && comparable(reconciled) === remoteKey) saveBookmark(next);
     setLink(next);
-  }, [setCollection]);
+  }, [show, store, flushGuest]);
 
   useEffect(() => {
     if (!shouldProbeSession()) {
@@ -157,20 +244,22 @@ export function useCloudCollection(collection: Collection, setCollection: Dispat
   }, [connect]);
 
   useEffect(() => {
-    if (!link || link.conflict || localKey === link.savedKey || error) return;
+    if (sessionChanged || !link || link.conflict || localKey === link.savedKey || error) return;
     const current = link;
     const timer = window.setTimeout(async () => {
       if (pushing.current) return;
       pushing.current = true;
       try {
-        const result = await api<{ revision: number }>("collection", "PUT", { revision: current.revision, collection });
+        const result = await api<{ revision: number }>("collection", "PUT", { accountId: current.account.id, revision: current.revision, collection });
         if (currentLink.current?.account.id !== current.account.id) return;
         const next = { ...current, revision: result.revision, savedKey: localKey };
         saveBookmark(next);
         setLink(next);
       } catch (failure) {
         if (currentLink.current?.account.id !== current.account.id) return;
-        if (failure instanceof ApiError && failure.status === 409) {
+        if (failure instanceof ApiError && (failure.status === 412 || failure.status === 401)) {
+          setSessionChanged(true);
+        } else if (failure instanceof ApiError && failure.status === 409) {
           const latest = failure.payload as CloudVersion;
           const remote = latest.collection ?? emptyCollection;
           if (sameList(local.current, remote)) {
@@ -187,12 +276,14 @@ export function useCloudCollection(collection: Collection, setCollection: Dispat
       }
     }, 550);
     return () => window.clearTimeout(timer);
-  }, [collection, link, localKey, error]);
+  }, [collection, link, localKey, error, sessionChanged, setCollection]);
 
   async function authenticate(kind: "login" | "register", name: string, password: string) {
     setBusy(true);
     try {
-      await connect(await api<AccountResponse>(kind, "POST", { name, password }));
+      const result = await api<AccountResponse>(kind, "POST", { name, password });
+      await connect(result, true);
+      announceOwner();
       trackEvent(kind === "register" ? "account_register" : "account_login");
     }
     finally { setBusy(false); }
@@ -203,9 +294,34 @@ export function useCloudCollection(collection: Collection, setCollection: Dispat
     try {
       if (password === undefined) await api("logout", "POST");
       else await api("account", "DELETE", { password });
+      const previous = owner.current;
       await connect({ account: null });
+      announceOwner();
+      if (password !== undefined) {
+        try {
+          localStorage.removeItem(collectionKey(previous));
+          localStorage.removeItem(bookmarkKey(previous));
+        } catch { /* Account deletion already completed. */ }
+      }
     } finally {
       setBusy(false);
+    }
+  }
+
+  function announceOwner() {
+    try { localStorage.setItem(ownerKey, owner.current); }
+    catch { /* The server independently checks the expected owner. */ }
+  }
+
+  function mergeGuest() {
+    const draft = readCollection(guest);
+    const current = local.current;
+    const keys = new Set(current.entries.map(entry => entry.key));
+    const entries = [...current.entries, ...draft.entries.filter(entry => !keys.has(entry.key))];
+    if (store(withScores({ ...current, entries }, draft))) {
+      // Keep the guest copy when duplicate charts may have different notes.
+      if (entries.length === current.entries.length + draft.entries.length) saveCollection(guest, emptyCollection);
+      setGuestDraft(false);
     }
   }
 
@@ -215,7 +331,7 @@ export function useCloudCollection(collection: Collection, setCollection: Dispat
     const remoteList = remote ?? emptyCollection;
     const next = { ...link, conflict: null, revision, savedKey: comparable(remote) };
     const selected = useCloud ? withScores(remoteList, local.current) : withScores(local.current, remoteList);
-    setCollection(selected);
+    store(selected);
     if (comparable(selected) === next.savedKey) saveBookmark(next);
     setLink(next);
   }
@@ -227,6 +343,7 @@ export function useCloudCollection(collection: Collection, setCollection: Dispat
   }
 
   return {
+    collection, setCollection, storageOk, sessionChanged, guestDraft, mergeGuest,
     account: link?.account, conflict: Boolean(link?.conflict), error, busy, checkingSession, sessionUnavailable,
     pending: Boolean(link && !link.conflict && link.savedKey !== localKey),
     authenticate, signOut, resolveConflict, refresh,

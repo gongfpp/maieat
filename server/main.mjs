@@ -5,7 +5,7 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { RequestError, cleanCollection, cleanEntries, textField } from "./validation.mjs";
+import { RequestError, cleanCollection, cleanEntries, textField, requireCollectionOwner } from "./validation.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const publicDir = resolve(root, "dist");
@@ -197,6 +197,7 @@ async function api(req, res, path) {
     if (!account) throw new RequestError(401, "请先登录。");
     rateLimit(req, "collection", 30);
     const input = await body(req);
+    requireCollectionOwner(input, account.id);
     const collection = cleanCollection(input.collection);
     const current = loadCollection(account);
     if (input.revision !== current.revision) return json(res, 409, current);
@@ -246,7 +247,7 @@ async function api(req, res, path) {
   throw new RequestError(404, "页面或分享不存在。");
 }
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   try {
@@ -269,4 +270,5 @@ createServer(async (req, res) => {
     if (!(error instanceof RequestError)) console.error("MaiPick request failed", error?.code ?? error?.name);
     json(res, error instanceof RequestError ? error.status : 500, { error: error instanceof RequestError ? error.message : "服务暂时不可用。" });
   }
-}).listen(port, host, () => console.log(`MaiPick http://${host}:${port}`));
+});
+server.listen(port, host, () => console.log(`MaiPick http://${host}:${server.address().port}`));

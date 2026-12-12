@@ -62,6 +62,10 @@ export function AccountPanel({ cloud }: { cloud: ReturnType<typeof useCloudColle
           <p>{t("当前账号")} <strong>{cloud.account.name}</strong></p>
           <p role="status">{cloud.conflict ? t("本地和云端各有一份清单。请选择要继续使用的版本。")
             : cloud.error || (cloud.pending ? t("云端同步中…") : t("已与云端同步。"))}</p>
+          {cloud.guestDraft && !cloud.conflict && <>
+            <p>{t("本机另有游客清单。合并会保留账号内的同谱评价，成绩取最高值。")}</p>
+            <button className="button" type="button" onClick={cloud.mergeGuest}>{t("合并游客清单")}</button>
+          </>}
           {cloud.conflict && <div className="task-actions">
             <button type="button" className="button primary" onClick={() => cloud.resolveConflict(false)}>{t("保留本地清单")}</button>
             <button type="button" className="button" onClick={() => cloud.resolveConflict(true)}>{t("载入云端清单")}</button>
