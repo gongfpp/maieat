@@ -56,3 +56,7 @@ jobs:
         run: |
           npx --yes wrangler@latest deploy --config /tmp/maipick-release/wrangler.worker.json
           npx --yes wrangler@latest pages deploy cloudflare --cwd /tmp/maipick-release --project-name maipick-gongfpp --branch main --commit-dirty=true
+
+      - name: Verify production pages and built assets
+        timeout-minutes: 12
+        run: node deploy/verify-site.mjs
