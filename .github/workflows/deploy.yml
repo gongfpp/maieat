@@ -20,12 +20,21 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install & build
-        run: |
-          npm ci
-          npm run build
-          npx playwright install --with-deps chromium --only-shell
-          npm test
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        timeout-minutes: 5
+        run: npm run build
+
+      - name: Install Chromium
+        timeout-minutes: 5
+        run: npx playwright install --with-deps chromium --only-shell
+
+      - name: Run browser tests
+        timeout-minutes: 5
+        run: npm test
 
       - name: Prepare Cloudflare release
         run: |
