@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { trackEvent } from "./analytics";
 import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, matchesQuery, queryTokens, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
-import { mergeScores, moveChart, moveChartToIndex, removeChart, toggleChart } from "./collection";
+import { MAX_TAGS, mergeScores, moveChart, moveChartToIndex, normalizeTags, removeChart, toggleChart } from "./collection";
 import type { Collection, CollectionEntry, ScoreSnapshot } from "./collection";
 import type { DrawerMode } from "./CollectionDrawer";
 const loadDrawer = () => import("./CollectionDrawer");
@@ -101,6 +101,11 @@ function initialGenre(): string {
   return value && value.length <= 64 ? value : allGenres;
 }
 
+function initialPage(): number {
+  const raw = Number.parseInt(new URLSearchParams(location.search).get("page") ?? "", 10);
+  return Number.isFinite(raw) && raw > 1 ? raw : 1;
+}
+
 function initialFilters(): typeof emptyFilters {
   const params = new URLSearchParams(location.search);
   const type = params.get("type");
@@ -119,7 +124,7 @@ function initialFilters(): typeof emptyFilters {
     query: params.get("q")?.slice(0, 160) ?? "",
     version: params.get("version")?.slice(0, 64) ?? "",
     levels,
-    type: type === "dx" || type === "standard" ? type : "",
+    type: type === "dx" || type === "standard" || type === "utage" || type === "utage2p" ? type : "",
     difficulty: difficulties.find((value) => value === difficulty) ?? "",
     includeInactive: params.get("inactive") === "1",
     sort: validSort,
@@ -177,7 +182,7 @@ export function App() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [genre, setGenre] = useState(initialGenre);
   const [filters, setFilters] = useState(initialFilters);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initialPage);
   const cloud = useCloudCollection();
   const currentOwner = cloud.account?.id ?? "guest";
   const [removedStack, setRemovedStack] = useState<Array<{ owner: string; entry: CollectionEntry; index: number; manualOrder: boolean }>>([]);
@@ -362,9 +367,10 @@ export function App() {
   }
 
   function updateEntry(key: string, update: Partial<Pick<CollectionEntry, "comment" | "tags">>) {
+    const sanitized = update.tags ? { ...update, tags: normalizeTags(update.tags) } : update;
     setCollection((current) => ({
       ...current,
-      entries: current.entries.map((entry) => entry.key === key ? { ...entry, ...update } : entry),
+      entries: current.entries.map((entry) => entry.key === key ? { ...entry, ...sanitized } : entry),
     }));
   }
 
@@ -381,22 +387,27 @@ export function App() {
     if (filters.levels.length) params.set("levels", filters.levels.join(","));
     if (filters.includeInactive) params.set("inactive", "1");
     if (filters.sort) params.set("sort", filters.sort);
+    if (currentPage > 1) params.set("page", String(currentPage));
     const query = params.toString();
     return query ? `?${query}` : "";
-  }, [region, genre, filters]);
+  }, [region, genre, filters, currentPage]);
+
+  function removeChartWithUndo(key: string) {
+    const existingIndex = collection.entries.findIndex((item) => item.key === key);
+    const existingEntry = existingIndex >= 0 ? collection.entries[existingIndex] : undefined;
+    if (existingEntry) {
+      setRemovedStack((stack) => [
+        ...stack.filter((item) => !(item.owner === currentOwner && item.entry.key === key)).slice(-9),
+        { owner: currentOwner, entry: existingEntry, index: existingIndex, manualOrder: collection.manualOrder },
+      ]);
+    }
+    setCollection((current) => removeChart(current, key));
+  }
 
   function handleToggleChart(entry: ChartEntry) {
     const isSelected = selectedKeys.has(entry.key);
     if (isSelected) {
-      const existingIndex = collection.entries.findIndex((item) => item.key === entry.key);
-      const existingEntry = existingIndex >= 0 ? collection.entries[existingIndex] : undefined;
-      if (existingEntry) {
-        setRemovedStack((stack) => [
-          ...stack.filter((item) => !(item.owner === currentOwner && item.entry.key === entry.key)).slice(-9),
-          { owner: currentOwner, entry: existingEntry, index: existingIndex, manualOrder: collection.manualOrder },
-        ]);
-      }
-      setCollection((current) => removeChart(current, entry.key));
+      removeChartWithUndo(entry.key);
       return;
     }
     if (!firstSelectTracked.current) {
@@ -652,7 +663,7 @@ export function App() {
                   ) : null}
                   {expanded && (
                     <button type="button" className="button primary mobile-filter-cta" onClick={() => setExpanded(false)}>
-                      {t("查看 {count} 张谱面", { count: number.format(filtered.length) })}
+                      {filtered.length === 1 ? t("查看 1 张谱面") : t("查看 {count} 张谱面", { count: number.format(filtered.length) })}
                     </button>
                   )}
                 </div>
@@ -669,7 +680,7 @@ export function App() {
               )}
               <div className="results-bar">
                 <p aria-live="polite">
-                  {t("共 {count} 张谱面", { count: number.format(filtered.length) })}
+                  {filtered.length === 1 ? t("共 1 张谱面") : t("共 {count} 张谱面", { count: number.format(filtered.length) })}
                   <strong className="sr-only">{number.format(filtered.length)}</strong>
                   <span className="results-hint">{t("点击卡片或勾选框加入下方清单")}</span>
                 </p>
@@ -873,8 +884,21 @@ export function App() {
                 return combined === current.scores ? current : { ...current, scores: combined };
               })}
               onImportBackup={(importedEntries, importedScores: Collection["scores"]) => {
-                const existingKeys = new Set(collection.entries.map((item) => item.key));
-                const added = importedEntries.filter((item) => !existingKeys.has(item.key)).length;
+                const existingMap = new Map(collection.entries.map((item) => [item.key, item]));
+                let added = 0;
+                let duplicate = 0;
+                let conflicts = 0;
+                for (const item of importedEntries) {
+                  const existing = existingMap.get(item.key);
+                  if (!existing) {
+                    added += 1;
+                  } else {
+                    duplicate += 1;
+                    const sameComment = existing.comment === item.comment;
+                    const sameTags = existing.tags.length === item.tags.length && existing.tags.every((value, idx) => value === item.tags[idx]);
+                    if (!sameComment || !sameTags) conflicts += 1;
+                  }
+                }
                 setCollection((current) => {
                   const currentKeys = new Set(current.entries.map((item) => item.key));
                   const fresh = importedEntries.filter((item) => !currentKeys.has(item.key));
@@ -882,15 +906,11 @@ export function App() {
                   if (!fresh.length && combinedScores === current.scores) return current;
                   return { ...current, entries: [...current.entries, ...fresh], scores: combinedScores };
                 });
-                return added;
+                return { added, duplicate, conflicts };
               }}
-              onRestore={(entry, index, manualOrder) => setCollection(current => {
-                if (current.entries.some(item => item.key === entry.key)) return current;
-                const next = [...current.entries];
-                next.splice(Math.min(index, next.length), 0, entry);
-                return { ...current, entries: next, manualOrder: current.manualOrder || manualOrder };
-              })}
-              onRemove={(key) => setCollection((current) => removeChart(current, key))}
+              lastRemoved={removedStack[removedStack.length - 1]}
+              onUndoRemove={undoLastCatalogRemove}
+              onRemove={removeChartWithUndo}
               onRemoveTag={(tag) => setCollection((current) => {
                 if (!current.entries.some((entry) => entry.tags.includes(tag))) return current;
                 const next = current.entries.map((entry) => entry.tags.includes(tag)
@@ -898,13 +918,25 @@ export function App() {
                   : entry);
                 return { ...current, entries: next };
               })}
-              onRestoreTag={(tag, keys) => setCollection((current) => {
+              onRestoreTag={(tag, keys) => {
                 const keySet = new Set(keys);
-                const next = current.entries.map((entry) => keySet.has(entry.key) && !entry.tags.includes(tag)
-                  ? { ...entry, tags: [...entry.tags, tag] }
-                  : entry);
-                return { ...current, entries: next };
-              })}
+                let restored = 0;
+                let skipped = 0;
+                for (const entry of collection.entries) {
+                  if (!keySet.has(entry.key) || entry.tags.includes(tag)) continue;
+                  if (entry.tags.length >= MAX_TAGS) skipped += 1;
+                  else restored += 1;
+                }
+                setCollection((current) => {
+                  const next = current.entries.map((entry) => {
+                    if (!keySet.has(entry.key) || entry.tags.includes(tag)) return entry;
+                    if (entry.tags.length >= MAX_TAGS) return entry;
+                    return { ...entry, tags: normalizeTags([...entry.tags, tag]) };
+                  });
+                  return { ...current, entries: next };
+                });
+                return { restored, skipped };
+              }}
               onMove={(source, target) => setCollection((current) => moveChart(current, source, target))}
               onMoveToIndex={(key, index) => setCollection((current) => moveChartToIndex(current, key, index))} />
           </Suspense>

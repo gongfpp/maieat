@@ -25,13 +25,37 @@ export function mergeScores(current: Collection["scores"], incoming: Collection[
 
 export const collectionKey = (owner: string) => "maipick.collection.v2:" + owner;
 
+export const MAX_TAGS = 4;
+const allowedRegions = new Set(["cn", "jp"]);
+const allowedTypes = new Set(["dx", "standard", "utage", "utage2p"]);
+const allowedStatuses = new Set(["active", "removed", "disabled", "upcoming", "archived"]);
+const allowedSources = new Set(["lxns", "diving-fish", "generic"]);
+const allowedJacketHost = /^https:\/\/(assets2\.lxns\.net|shama\.dxrating\.net|maimaidx\.jp|maimai\.sega\.jp)\//;
+
+export function normalizeTags(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return [];
+  const unique: string[] = [];
+  for (const tag of tags) {
+    if (typeof tag !== "string") continue;
+    const cleaned = tag.trim();
+    if (!cleaned || cleaned.length > 128 || unique.includes(cleaned)) continue;
+    unique.push(cleaned);
+    if (unique.length >= MAX_TAGS) break;
+  }
+  return unique;
+}
+
 export function readCollection(owner: string): Collection {
   try {
     const raw = localStorage.getItem(collectionKey(owner));
     if (raw) {
       const saved = JSON.parse(raw);
       if (Array.isArray(saved.entries) && typeof saved.manualOrder === "boolean") {
-        return { entries: saved.entries, manualOrder: saved.manualOrder, scores: saved.scores ?? {} };
+        const entries = saved.entries.map((entry: CollectionEntry) => ({
+          ...entry,
+          tags: normalizeTags(entry.tags),
+        }));
+        return { entries, manualOrder: saved.manualOrder, scores: saved.scores ?? {} };
       }
     }
   } catch {
@@ -86,7 +110,14 @@ export function moveChartToIndex(collection: Collection, key: string, targetInde
   return { ...collection, entries, manualOrder: true };
 }
 
-export function parseCollectionBackup(text: string): { entries: CollectionEntry[]; scores: Collection["scores"] } {
+export interface BackupParseResult {
+  entries: CollectionEntry[];
+  scores: Collection["scores"];
+  invalidCount: number;
+  duplicateInFile: number;
+}
+
+export function parseCollectionBackup(text: string): BackupParseResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -102,39 +133,81 @@ export function parseCollectionBackup(text: string): { entries: CollectionEntry[
   const entries: CollectionEntry[] = [];
   const scores: Collection["scores"] = {};
   const seen = new Set<string>();
+  let invalidCount = 0;
+  let duplicateInFile = 0;
   for (const raw of items) {
-    if (!raw || typeof raw !== "object") continue;
-    const item = raw as Partial<CollectionEntry> & { scoreSnapshot?: ScoreSnapshot };
-    if (typeof item.key !== "string" || (item.region !== "cn" && item.region !== "jp") || typeof item.songId !== "string" || typeof item.title !== "string") continue;
-    if (seen.has(item.key)) continue;
-    seen.add(item.key);
+    if (!raw || typeof raw !== "object") {
+      invalidCount += 1;
+      continue;
+    }
+    const item = raw as Partial<CollectionEntry> & { scoreSnapshot?: Partial<ScoreSnapshot> };
+    const { key, region, songId, title, type, difficultyIndex, difficulty, status, constant } = item;
+    if (
+      typeof key !== "string"
+      || typeof region !== "string" || !allowedRegions.has(region)
+      || typeof songId !== "string" || !songId || songId.length > 120
+      || typeof title !== "string" || title.length > 350
+      || typeof type !== "string" || !allowedTypes.has(type)
+      || typeof difficulty !== "string" || !difficulty || difficulty.length > 48
+      || (difficultyIndex !== null && (typeof difficultyIndex !== "number" || !Number.isInteger(difficultyIndex) || difficultyIndex < 0 || difficultyIndex > 4))
+      || typeof status !== "string" || !allowedStatuses.has(status)
+      || (constant !== null && (typeof constant !== "number" || !Number.isFinite(constant)))
+    ) {
+      invalidCount += 1;
+      continue;
+    }
+    const expectedKey = JSON.stringify([region, songId, type, difficultyIndex ?? difficulty]);
+    if (key !== expectedKey) {
+      invalidCount += 1;
+      continue;
+    }
+    if (seen.has(key)) {
+      duplicateInFile += 1;
+      continue;
+    }
+    seen.add(key);
+    const jacket = typeof item.jacket === "string" && item.jacket.length <= 330 && allowedJacketHost.test(item.jacket)
+      ? item.jacket
+      : null;
     entries.push({
-      key: item.key,
-      region: item.region,
-      songId: item.songId,
-      title: item.title,
-      artist: typeof item.artist === "string" ? item.artist : null,
-      genre: typeof item.genre === "string" ? item.genre : null,
-      jacket: typeof item.jacket === "string" ? item.jacket : null,
-      type: item.type === "dx" || item.type === "standard" || item.type === "utage" || item.type === "utage2p" ? item.type : "dx",
-      difficultyIndex: typeof item.difficultyIndex === "number" ? item.difficultyIndex : null,
-      difficulty: typeof item.difficulty === "string" ? item.difficulty : "MASTER",
-      status: item.status === "active" || item.status === "removed" || item.status === "disabled" || item.status === "upcoming" || item.status === "archived" ? item.status : "active",
-      level: typeof item.level === "string" ? item.level : null,
-      constant: typeof item.constant === "number" ? item.constant : null,
-      version: typeof item.version === "string" ? item.version : null,
-      comment: typeof item.comment === "string" ? item.comment : "",
-      tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === "string").slice(0, 4) : [],
+      key,
+      region: region as CollectionEntry["region"],
+      songId,
+      title,
+      artist: typeof item.artist === "string" && item.artist.length <= 350 ? item.artist : null,
+      genre: typeof item.genre === "string" && item.genre.length <= 100 ? item.genre : null,
+      jacket,
+      type: type as CollectionEntry["type"],
+      difficultyIndex,
+      difficulty,
+      status: status as CollectionEntry["status"],
+      level: typeof item.level === "string" && item.level.length <= 16 ? item.level : null,
+      constant,
+      version: typeof item.version === "string" && item.version.length <= 100 ? item.version : null,
+      comment: typeof item.comment === "string" ? item.comment.slice(0, 30000) : "",
+      tags: normalizeTags(item.tags),
     });
-    if (item.scoreSnapshot && typeof item.scoreSnapshot.achievement === "number") {
-      scores[item.key] = {
-        source: item.scoreSnapshot.source === "lxns" || item.scoreSnapshot.source === "diving-fish" ? item.scoreSnapshot.source : "generic",
+    if (
+      item.scoreSnapshot
+      && typeof item.scoreSnapshot.achievement === "number"
+      && Number.isFinite(item.scoreSnapshot.achievement)
+      && item.scoreSnapshot.achievement >= 0
+      && item.scoreSnapshot.achievement <= 101
+      && typeof item.scoreSnapshot.source === "string"
+      && allowedSources.has(item.scoreSnapshot.source)
+    ) {
+      scores[key] = {
+        source: item.scoreSnapshot.source as ScoreSnapshot["source"],
         achievement: item.scoreSnapshot.achievement,
       };
     }
   }
-  if (!entries.length) throw new Error(t("备份文件中找不到有效的清单谱面。"));
-  return { entries, scores };
+  if (!entries.length) {
+    throw new Error(invalidCount > 0
+      ? t("备份校验未通过：共 {invalid} 条谱面缺少必要标识或格式无效，未写入清单。", { invalid: invalidCount })
+      : t("备份文件中找不到有效的清单谱面。"));
+  }
+  return { entries, scores, invalidCount, duplicateInFile };
 }
 
 export function downloadCollection(entries: CollectionEntry[], scores: Collection["scores"] = {}) {

@@ -62,8 +62,10 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
   const readZoom = () => {
     const el = frame.current;
     if (!el) return 1.8;
+    const cardTargetWidth = image.width <= 760 ? 660 : image.width <= 1100 ? 496 : 476;
+    const columnFit = image.width / cardTargetWidth;
     const nativeRatio = image.width / Math.max(1, el.clientWidth);
-    return Math.min(3.5, Math.max(1.5, nativeRatio > 1.8 ? nativeRatio * 0.72 : nativeRatio));
+    return Math.min(3.5, Math.max(1.35, Math.min(nativeRatio, Math.max(1.5, columnFit))));
   };
   const nativeZoom = () => {
     const el = frame.current;
@@ -71,10 +73,27 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
     return Math.min(6, Math.max(1, image.width / Math.max(1, el.clientWidth)));
   };
 
+  function enterReadingMode() {
+    const el = frame.current!;
+    const targetScale = readZoom();
+    if (scaleRef.current <= 1.05) {
+      // Align directly to the top-left of the first card instead of zooming into the gutter between columns.
+      scaleRef.current = targetScale;
+      setScale(targetScale);
+      el.style.setProperty("--zoom", String(targetScale));
+      void el.offsetWidth;
+      const renderedWidth = el.clientWidth * targetScale;
+      const pxRatio = renderedWidth / Math.max(1, image.width);
+      el.scrollTo(Math.max(0, Math.round(14 * pxRatio)), 0);
+      return;
+    }
+    zoom(targetScale);
+  }
+
   return <>
     <div className="zoom-controls">
       <button type="button" aria-pressed={scale === 1} onClick={() => zoom(1)}>{t("整图")}</button>
-      <button type="button" aria-pressed={scale > 1 && Math.abs(scale - nativeZoom()) > 0.15} onClick={() => zoom(readZoom())}>{t("阅读")}</button>
+      <button type="button" aria-pressed={scale > 1 && Math.abs(scale - nativeZoom()) > 0.15} onClick={enterReadingMode}>{t("阅读")}</button>
       <button type="button" aria-pressed={scale > 1 && Math.abs(scale - nativeZoom()) <= 0.15} onClick={() => zoom(nativeZoom())}>{t("原尺寸")}</button>
       <button type="button" aria-label={t("缩小")} disabled={scale <= 1} onClick={() => zoom(scale - .5)}>−</button>
       <span>{Math.round(scale * 100)}%</span>

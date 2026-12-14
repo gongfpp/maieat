@@ -28,13 +28,14 @@ interface Props {
   mode: DrawerMode;
   onChange: (mode: DrawerMode) => void;
   onImport: (scores: Record<string, ScoreSnapshot>) => void;
-  onImportBackup: (entries: CollectionEntry[], scores: Collection["scores"]) => number;
+  onImportBackup: (entries: CollectionEntry[], scores: Collection["scores"]) => { added: number; duplicate: number; conflicts: number };
   onClose: () => void;
-  onRestore: (entry: CollectionEntry, index: number, manualOrder: boolean) => void;
+  lastRemoved?: { entry: CollectionEntry; index: number; manualOrder: boolean };
+  onUndoRemove: () => void;
   onRemove: (key: string) => void;
   onUpdate: (key: string, update: Partial<Pick<CollectionEntry, "comment" | "tags">>) => void;
   onRemoveTag: (tag: string) => void;
-  onRestoreTag: (tag: string, keys: string[]) => void;
+  onRestoreTag: (tag: string, keys: string[]) => { restored: number; skipped: number };
   onMove: (source: string, target: string) => void;
   onMoveToIndex: (key: string, index: number) => void;
 }
@@ -53,7 +54,7 @@ interface Drag {
 
 export function CollectionDrawer({
   entries, scores, region, catalog, cloud, mode, onChange, onImport, onImportBackup,
-  onClose, onRemove, onRestore, onUpdate, onRemoveTag, onRestoreTag, onMove, onMoveToIndex,
+  onClose, lastRemoved, onUndoRemove, onRemove, onUpdate, onRemoveTag, onRestoreTag, onMove, onMoveToIndex,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -66,16 +67,9 @@ export function CollectionDrawer({
   const [actions, setActions] = useState<string | null>(null);
   const [jumpPosition, setJumpPosition] = useState("");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
-  const [removed, setRemoved] = useState<{ entry: CollectionEntry; index: number; manualOrder: boolean }>();
   const [removedTag, setRemovedTag] = useState<{ tag: string; keys: string[]; wasCustom: boolean }>();
   const [backupNotice, setBackupNotice] = useState("");
   const anchor = useRef<{ key: string; y: number } | null>(null);
-
-  useEffect(() => {
-    if (!removed) return;
-    const timer = window.setTimeout(() => setRemoved(undefined), 6000);
-    return () => window.clearTimeout(timer);
-  }, [removed]);
 
   useEffect(() => {
     if (!removedTag) return;
@@ -248,7 +242,7 @@ export function CollectionDrawer({
         <header className="drawer-header">
           <div>
             <h2 id="collection-title">{t(panelTitles[mode])}</h2>
-            {mode === "entries" && <p>{t("{count} 张谱面", { count: entries.length })}</p>}
+            {mode === "entries" && <p>{entries.length === 1 ? t("1 张谱面") : t("{count} 张谱面", { count: entries.length })}</p>}
           </div>
           <div className="task-actions">
             {(mode === "poster" || mode === "share") && <button type="button" className="button" onClick={() => onChange("entries")}>{t("返回清单")}</button>}
@@ -362,7 +356,6 @@ export function CollectionDrawer({
                   )}
                   <button type="button" className="entry-remove-btn" onClick={() => {
                     rememberPositions();
-                    setRemoved({ entry, index, manualOrder: cloud.collection.manualOrder });
                     setActions(null);
                     onRemove(entry.key);
                   }}>{t("移除")}</button>
@@ -380,12 +373,11 @@ export function CollectionDrawer({
           })}
         </div>
         <footer className="drawer-footer">
-          {removed && <div className="undo-row" role="status">
-            <span>{t("已移除 {title}", { title: displayTitle(removed.entry.title) })}</span>
+          {lastRemoved && <div className="undo-row" role="status">
+            <span>{t("已移除 {title}", { title: displayTitle(lastRemoved.entry.title) })}</span>
             <button type="button" onClick={() => {
               rememberPositions();
-              onRestore(removed.entry, removed.index, removed.manualOrder);
-              setRemoved(undefined);
+              onUndoRemove();
             }}>{t("撤销移除")}</button>
           </div>}
           {removedTag && <div className="undo-row" role="status">
@@ -394,7 +386,10 @@ export function CollectionDrawer({
               if (removedTag.wasCustom && !customTags.includes(removedTag.tag)) {
                 storeCustomTags([...customTags, removedTag.tag]);
               }
-              onRestoreTag(removedTag.tag, removedTag.keys);
+              const { skipped } = onRestoreTag(removedTag.tag, removedTag.keys);
+              if (skipped > 0) {
+                setBackupNotice(t("已恢复标签「{tag}」，其中 {skipped} 张谱面已达 4 个标签上限，未重复写入。", { tag: removedTag.tag, skipped }));
+              }
               setRemovedTag(undefined);
             }}>{t("撤销删除")}</button>
           </div>}
@@ -409,18 +404,27 @@ export function CollectionDrawer({
               input.value = "";
               if (!file) return;
               try {
-                const { entries: importedEntries, scores: importedScores } = parseCollectionBackup(await file.text());
-                const added = onImportBackup(importedEntries, importedScores);
-                setBackupNotice(t("已从备份恢复 {added} 张谱面。", { added }));
+                const parsed = parseCollectionBackup(await file.text());
+                const result = onImportBackup(parsed.entries, parsed.scores);
+                const duplicateTotal = result.duplicate + parsed.duplicateInFile;
+                const parts: string[] = [t("新增 {count} 张", { count: result.added })];
+                if (duplicateTotal > 0) parts.push(t("重复跳过 {count} 张", { count: duplicateTotal }));
+                if (result.conflicts > 0) parts.push(t("保留本地评语/标签 {count} 张", { count: result.conflicts }));
+                if (parsed.invalidCount > 0) parts.push(t("忽略无效条目 {count} 条", { count: parsed.invalidCount }));
+                setBackupNotice(t("备份合并完成：{summary}。", { summary: parts.join(" · ") }));
               } catch (error) {
                 setBackupNotice((error as Error).message);
               }
             }}
           />
-          <button type="button" className="button" onClick={() => backupInput.current?.click()}>{t("导入 JSON")}</button>
-          <button type="button" className="button" disabled={!entries.length} onClick={() => downloadCollection(entries, scores)}>{t("导出 JSON")}</button>
-          <button type="button" className="button" onClick={() => onChange("share")}>{t("分享清单")}</button>
-          <button type="button" className="button primary" disabled={!entries.length} onClick={() => onChange("poster")}><Icon name="photo"/>{t("生成推荐图")}</button>
+          <div className="drawer-footer-secondary">
+            <button type="button" className="text-button" onClick={() => backupInput.current?.click()}>{t("导入 JSON")}</button>
+            <button type="button" className="text-button" disabled={!entries.length} onClick={() => downloadCollection(entries, scores)}>{t("导出 JSON")}</button>
+          </div>
+          <div className="drawer-footer-primary">
+            <button type="button" className="button" onClick={() => onChange("share")}>{t("分享清单")}</button>
+            <button type="button" className="button primary" disabled={!entries.length} onClick={() => onChange("poster")}><Icon name="photo"/>{t("生成推荐图")}</button>
+          </div>
         </footer>
         </>}
       </section>

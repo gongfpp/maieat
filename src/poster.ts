@@ -192,16 +192,58 @@ export interface PosterImage {
   height: number;
 }
 
+function wrapTokens(text: string): string[] {
+  const tokens: string[] = [];
+  const pattern = /[A-Za-z0-9][A-Za-z0-9'’./+-]*[.,!?:;)]?|\s+/g;
+  let lastIndex = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > lastIndex) {
+      for (const { segment } of graphemes.segment(text.slice(lastIndex, index))) {
+        tokens.push(segment);
+      }
+    }
+    tokens.push(match[0]);
+    lastIndex = index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    for (const { segment } of graphemes.segment(text.slice(lastIndex))) {
+      tokens.push(segment);
+    }
+  }
+  return tokens;
+}
+
 function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
   if (!text.trim()) return [];
   const lines: string[] = [];
   for (const paragraph of text.replace(/\r\n?/g, "\n").split("\n")) {
     let line = "";
-    for (const { segment } of graphemes.segment(paragraph)) {
-      if (line && context.measureText(line + segment).width > width) {
+    for (const token of wrapTokens(paragraph)) {
+      if (line && context.measureText(line + token).width > width) {
         lines.push(line.trimEnd());
-        line = segment.trimStart();
-      } else line += segment;
+        const next = token.trimStart();
+        if (next && context.measureText(next).width > width) {
+          line = "";
+          for (const { segment } of graphemes.segment(next)) {
+            if (line && context.measureText(line + segment).width > width) {
+              lines.push(line.trimEnd());
+              line = segment.trimStart();
+            } else line += segment;
+          }
+        } else {
+          line = next;
+        }
+      } else if (!line && context.measureText(token.trimStart()).width > width) {
+        for (const { segment } of graphemes.segment(token.trimStart())) {
+          if (line && context.measureText(line + segment).width > width) {
+            lines.push(line.trimEnd());
+            line = segment.trimStart();
+          } else line += segment;
+        }
+      } else {
+        line += token;
+      }
     }
     lines.push(line.trimEnd());
   }
@@ -677,7 +719,7 @@ export async function createPoster(
         width: innerWidth,
         height: 36,
         label: levelKey ? `Lv. ${levelKey}` : t("未定级"),
-        countText: t("{count} 张谱面", { count: groupEntries.length }),
+        countText: groupEntries.length === 1 ? t("1 张谱面") : t("{count} 张谱面", { count: groupEntries.length }),
         palette: groupPalette,
       });
       cursorY += 36 + 10;
@@ -765,7 +807,8 @@ export async function createPoster(
 
       context.font = `600 14px ${face}`;
       context.fillStyle = theme.subtitle;
-      context.fillText(`${t(regions[region])} · ${t("{count} 张谱面", { count })} · ${posterDomain}`, titleX, headerTop + 68, maxTitleWidth);
+      const countText = count === 1 ? t("1 张谱面") : t("{count} 张谱面", { count });
+      context.fillText(`${t(regions[region])} · ${countText} · ${posterDomain}`, titleX, headerTop + 68, maxTitleWidth);
 
       if (headerPills.length > 0) {
         let pillX = stackHeaderPills ? titleX : width - margin - 16 - pillsTotalWidth;

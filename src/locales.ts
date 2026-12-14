@@ -205,7 +205,7 @@ const en: Record<string, string> = {
   "更多操作": "More actions",
   "收起": "Less",
   "筛选": "Filters",
-  "导入成绩，解锁排序": "Import scores to sort by performance",
+  "导入成绩，解锁排序": "Import scores to sort",
   "已移除 {title}": "Removed {title}",
   "点击选择或拖入文件，最大 6 MB": "Choose or drop a file up to 6 MB",
   "整图": "Fit",
@@ -533,6 +533,16 @@ const en: Record<string, string> = {
   "云端冲突，点击处理": "Cloud conflict — resolve",
   "正在同步至云端…": "Syncing to cloud…",
   "已保存到本机": "Saved locally",
+  "1 张谱面": "1 chart",
+  "共 1 张谱面": "1 chart",
+  "查看 1 张谱面": "Show 1 chart",
+  "新增 {count} 张": "{count} added",
+  "重复跳过 {count} 张": "{count} skipped as duplicate",
+  "保留本地评语/标签 {count} 张": "{count} kept local notes/tags",
+  "忽略无效条目 {count} 条": "{count} invalid ignored",
+  "备份合并完成：{summary}。": "Backup merged: {summary}.",
+  "备份文件包含 {count} 条无效谱面，已拒绝导入。请确认导出文件完整且未被篡改。": "Backup rejected: {count} invalid chart entries found. Please check that the exported JSON is complete and unmodified.",
+  "已恢复标签「{tag}」，其中 {skipped} 张谱面已达 4 个标签上限，未重复写入。": "Restored tag \"{tag}\". {skipped} chart(s) already had 4 tags and were kept at the limit.",
 };
 
 const ja: Record<string, string> = {
@@ -881,6 +891,16 @@ const ja: Record<string, string> = {
   "云端冲突，点击处理": "同期の競合あり（クリックで確認）",
   "正在同步至云端…": "クラウド同期中…",
   "已保存到本机": "この端末に保存済み",
+  "1 张谱面": "1 譜面",
+  "共 1 张谱面": "1 譜面",
+  "查看 1 张谱面": "1 譜面を見る",
+  "新增 {count} 张": "新規 {count} 件",
+  "重复跳过 {count} 张": "重複スキップ {count} 件",
+  "保留本地评语/标签 {count} 张": "ローカル評価を維持 {count} 件",
+  "忽略无效条目 {count} 条": "無効項目を除外 {count} 件",
+  "备份合并完成：{summary}。": "バックアップ統合完了：{summary}。",
+  "备份文件包含 {count} 条无效谱面，已拒绝导入。请确认导出文件完整且未被篡改。": "無効な譜面データが {count} 件見つかったため、インポートを中止しました。ファイルが破損していないか確認してください。",
+  "已恢复标签「{tag}」，其中 {skipped} 张谱面已达 4 个标签上限，未重复写入。": "タグ「{tag}」を復元しました。すでにタグが4個ある {skipped} 譜面は上限を維持しました。",
 };
 
 export const messages: Record<Locale, Record<string, string>> = { zh: {}, en, ja };

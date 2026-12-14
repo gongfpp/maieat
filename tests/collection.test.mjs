@@ -294,3 +294,81 @@ test("poster review supports zoom, blocks stale PNGs and remembers the layout", 
   await button(p, "生成推荐图");
   assert.ok(await p.getByLabel("按等级分组").isChecked());
 });
+
+test("invalid JSON backups are rejected without corrupting the list", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await pick(p, 0);
+  await button(p, "编辑清单");
+  await p.locator("dialog textarea").first().fill("保留原有评价");
+  const badBackup = JSON.stringify({
+    entries: [{ key: "broken-key", region: "cn", songId: "100", title: "Bad Chart" }],
+    scores: {},
+  });
+  await p.locator('dialog input[type="file"]').setInputFiles({
+    name: "invalid-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(badBackup, "utf8"),
+  });
+  await p.locator(".drawer-backup-notice").filter({ hasText: "已拒绝导入" }).waitFor();
+  await count(p, 1);
+  assert.equal(await p.locator("dialog textarea").first().inputValue(), "保留原有评价");
+});
+
+test("removing a chart in the drawer can be restored by re-checking in the catalog", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await pick(p, 0);
+  await button(p, "编辑清单");
+  const firstRow = p.locator(".drawer-entries article").first();
+  await firstRow.locator("textarea").fill("跨面板保留的评语");
+  await firstRow.locator(".tag-editor button").first().click();
+  await firstRow.locator(".entry-more").click();
+  await button(p, "移除");
+  await count(p, 0);
+  await button(p, "关闭");
+  await pick(p, 0);
+  await count(p, 1);
+  await button(p, "编辑清单");
+  assert.equal(await p.locator("dialog textarea").first().inputValue(), "跨面板保留的评语");
+  assert.equal(await p.locator(".drawer-entries article").first().locator('.tag-editor button[aria-pressed="true"]').count(), 1);
+});
+
+test("undoing custom tag deletion enforces the 4-tag maximum", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await pick(p, 0);
+  await button(p, "编辑清单");
+  await p.locator(".custom-tag-pool input").fill("临时测试标签");
+  await button(p, "加入标签池");
+  const tagButtons = p.locator(".drawer-entries article").first().locator(".tag-editor button");
+  await p.locator(".drawer-entries article").first().getByRole("button", { name: "临时测试标签", exact: true }).click();
+  await tagButtons.nth(0).click();
+  await tagButtons.nth(1).click();
+  await tagButtons.nth(2).click();
+  assert.equal(await p.locator(".drawer-entries article").first().locator('.tag-editor button[aria-pressed="true"]').count(), 4);
+  await p.locator(".custom-tag-item").filter({ hasText: "临时测试标签" }).locator(".tag-delete-btn").click();
+  await tagButtons.nth(3).click();
+  assert.equal(await p.locator(".drawer-entries article").first().locator('.tag-editor button[aria-pressed="true"]').count(), 4);
+  await button(p, "撤销删除");
+  await p.locator(".drawer-backup-notice").filter({ hasText: "4 个标签上限" }).waitFor();
+  const storedTags = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries[0].tags.length);
+  assert.equal(storedTags, 4);
+});
+
+test("language switch preserves utage type and page number, and EN uses singular 1 chart", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx, "?type=utage");
+  const enHrefUtage = await p.locator('.language-switch a[hreflang="en"]').first().getAttribute("href");
+  assert.match(enHrefUtage ?? "", /type=utage/);
+  await p.goto(origin + "/?page=2");
+  await p.waitForSelector(".chart-card");
+  await p.locator(".pagination").filter({ hasText: "2 /" }).waitFor();
+  const enHrefPage = await p.locator('.language-switch a[hreflang="en"]').first().getAttribute("href");
+  assert.match(enHrefPage ?? "", /page=2/);
+  await p.goto(origin + "/en/");
+  await p.waitForSelector(".chart-card");
+  await pick(p, 0);
+  await button(p, "Edit list");
+  await p.locator(".drawer-header p").filter({ hasText: /^1 chart$/ }).waitFor();
+});
