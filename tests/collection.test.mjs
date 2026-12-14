@@ -394,6 +394,64 @@ test("consecutive removals preserve original order on same-order re-pick and bac
   assert.equal(await p.locator("dialog textarea").first().inputValue(), "本地评语优先");
 });
 
+test("backup preview stays visible and tracks edits across tabs before confirmation", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await p.setViewportSize({ width: 320, height: 568 });
+  for (let i = 0; i < 8; i++) await pick(p, i);
+  await count(p, 8);
+  const other = await open(ctx);
+  await count(other, 8);
+  const items = await other.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries);
+  items[0].scoreSnapshot = { source: "generic", achievement: 99.99 };
+  await button(p, "编辑清单");
+  const last = p.locator(".drawer-entries article").last();
+  await last.scrollIntoViewIfNeeded();
+  const input = p.locator('dialog input[type="file"]');
+  const file = { name: "backup".repeat(20) + ".json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ items })) };
+  await input.setInputFiles(file);
+  const preview = p.locator(".backup-preview");
+  await preview.filter({ hasText: "新增 0 张" }).waitFor();
+  assert.ok(await preview.evaluate(node => {
+    const list = node.parentElement;
+    const bounds = list.getBoundingClientRect();
+    const rect = node.getBoundingClientRect();
+    return node === document.activeElement && list.scrollWidth <= list.clientWidth &&
+      rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+  }));
+  await other.locator(".chart-card input").nth(1).uncheck();
+  await preview.filter({ hasText: "新增 1 张" }).waitFor();
+  await button(preview, "取消");
+  await count(p, 7);
+  await input.setInputFiles(file);
+  await preview.filter({ hasText: "新增 1 张" }).waitFor();
+  await pick(other, 1);
+  await preview.filter({ hasText: "新增 0 张" }).waitFor();
+  await button(preview, "确认合并");
+  const result = await p.locator(".drawer-backup-notice").innerText();
+  assert.match(result, /新增 0 张/);
+  assert.match(result, /新增\/刷新成绩 1 条/);
+  await count(p, 8);
+});
+
+test("short landscape keeps the first chart clear of the footer and levels accessible", async t => {
+  const ctx = await setup(t);
+  await ctx.addInitScript(() => localStorage.setItem("maieat.picked", "1"));
+  for (const path of ["", "en/", "ja/"]) {
+    const p = await open(ctx, path);
+    await p.setViewportSize({ width: 568, height: 320 });
+    await p.locator(".chart-card input").first().waitFor();
+    assert.ok(await p.evaluate(() =>
+      document.querySelector(".chart-card").getBoundingClientRect().bottom <=
+        document.querySelector(".collection-bar").getBoundingClientRect().top &&
+      document.documentElement.scrollWidth <= innerWidth
+    ), path);
+    await p.locator(".filter-toggle").click();
+    await p.locator(".level-button").first().waitFor();
+    await p.close();
+  }
+});
+
 test("language switch preserves utage type and page number, and EN uses singular 1 chart", async t => {
   const ctx = await setup(t);
   const p = await open(ctx, "?type=utage");

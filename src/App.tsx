@@ -933,21 +933,9 @@ export function App() {
                 return combined === current.scores ? current : { ...current, scores: combined };
               })}
               onImportBackup={(importedEntries, importedScores: Collection["scores"]) => {
-                const existingMap = new Map(collection.entries.map((item) => [item.key, item]));
-                let added = 0;
-                let duplicate = 0;
-                let conflicts = 0;
-                for (const item of importedEntries) {
-                  const existing = existingMap.get(item.key);
-                  if (!existing) {
-                    added += 1;
-                  } else {
-                    duplicate += 1;
-                    const sameComment = existing.comment === item.comment;
-                    const sameTags = existing.tags.length === item.tags.length && existing.tags.every((value, idx) => value === item.tags[idx]);
-                    if (!sameComment || !sameTags) conflicts += 1;
-                  }
-                }
+                if (!importedEntries.length && !Object.keys(importedScores).length) return;
+                const importedKeys = new Set(importedEntries.map(item => item.key));
+                setRemovedStack(stack => stack.filter(item => !importedKeys.has(item.entry.key)));
                 setCollection((current) => {
                   const currentKeys = new Set(current.entries.map((item) => item.key));
                   const fresh = importedEntries.filter((item) => !currentKeys.has(item.key));
@@ -955,7 +943,6 @@ export function App() {
                   if (!fresh.length && combinedScores === current.scores) return current;
                   return { ...current, entries: [...current.entries, ...fresh], scores: combinedScores };
                 });
-                return { added, duplicate, conflicts };
               }}
               lastRemoved={removedStack[removedStack.length - 1]}
               onUndoRemove={undoLastCatalogRemove}
