@@ -62,10 +62,10 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
   const readZoom = () => {
     const el = frame.current;
     if (!el) return 1.8;
-    const cardTargetWidth = image.width <= 760 ? 660 : image.width <= 1100 ? 496 : 476;
+    const cardTargetWidth = image.width <= 760 ? 660 : image.width <= 1100 ? 484 : 464;
     const columnFit = image.width / cardTargetWidth;
     const nativeRatio = image.width / Math.max(1, el.clientWidth);
-    return Math.min(3.5, Math.max(1.35, Math.min(nativeRatio, Math.max(1.5, columnFit))));
+    return Math.min(3.5, Math.max(1, Math.min(nativeRatio, columnFit)));
   };
   const nativeZoom = () => {
     const el = frame.current;
@@ -76,7 +76,7 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
   function enterReadingMode() {
     const el = frame.current!;
     const targetScale = readZoom();
-    if (scaleRef.current <= 1.05) {
+    if (scaleRef.current <= 1.05 || image.width <= 760) {
       // Align directly to the top-left of the first card instead of zooming into the gutter between columns.
       scaleRef.current = targetScale;
       setScale(targetScale);
@@ -84,7 +84,8 @@ function Surface({ image, onError, full = false }: { image: Image; onError: () =
       void el.offsetWidth;
       const renderedWidth = el.clientWidth * targetScale;
       const pxRatio = renderedWidth / Math.max(1, image.width);
-      el.scrollTo(Math.max(0, Math.round(14 * pxRatio)), 0);
+      const scrollX = targetScale <= 1.01 ? 0 : Math.max(0, Math.round(14 * pxRatio));
+      el.scrollTo(scrollX, 0);
       return;
     }
     zoom(targetScale);

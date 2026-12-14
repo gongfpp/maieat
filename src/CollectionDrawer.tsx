@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { displayTitle, regions, types } from "./catalog";
 import { downloadCollection, parseCollectionBackup } from "./collection";
-import type { Collection, CollectionEntry, ScoreSnapshot } from "./collection";
+import type { BackupParseResult, Collection, CollectionEntry, ScoreSnapshot } from "./collection";
 import type { ChartEntry, Region } from "./catalog";
 import type { useCloudCollection } from "./useCloudCollection";
 import { Icon } from "./Icon";
@@ -69,6 +69,14 @@ export function CollectionDrawer({
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [removedTag, setRemovedTag] = useState<{ tag: string; keys: string[]; wasCustom: boolean }>();
   const [backupNotice, setBackupNotice] = useState("");
+  const [pendingBackup, setPendingBackup] = useState<{
+    filename: string;
+    parsed: BackupParseResult;
+    added: number;
+    duplicate: number;
+    conflicts: number;
+    scoresCount: number;
+  } | null>(null);
   const anchor = useRef<{ key: string; y: number } | null>(null);
 
   useEffect(() => {
@@ -278,6 +286,39 @@ export function CollectionDrawer({
             </div>
           )}
           {backupNotice && <p className="drawer-backup-notice" role="status">{backupNotice}</p>}
+          {pendingBackup && (
+            <section className="backup-preview" role="region" aria-label={t("备份合并预览")}>
+              <div className="backup-preview-head">
+                <strong>{t("备份合并预览")}</strong>
+                <small>{pendingBackup.filename}</small>
+              </div>
+              <ul className="backup-preview-stats">
+                <li>{t("新增 {count} 张", { count: pendingBackup.added })}</li>
+                {pendingBackup.duplicate > 0 && <li>{t("重复跳过 {count} 张", { count: pendingBackup.duplicate })}</li>}
+                {pendingBackup.conflicts > 0 && <li>{t("保留本地评语/标签 {count} 张", { count: pendingBackup.conflicts })}</li>}
+                {pendingBackup.parsed.invalidCount > 0 && <li>{t("忽略无效条目 {count} 条", { count: pendingBackup.parsed.invalidCount })}</li>}
+                {pendingBackup.scoresCount > 0 && <li>{t("新增/刷新成绩 {count} 条", { count: pendingBackup.scoresCount })}</li>}
+              </ul>
+              <div className="backup-preview-actions">
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() => {
+                    const { parsed } = pendingBackup;
+                    const result = onImportBackup(parsed.entries, parsed.scores);
+                    const duplicateTotal = result.duplicate + parsed.duplicateInFile;
+                    const parts: string[] = [t("新增 {count} 张", { count: result.added })];
+                    if (duplicateTotal > 0) parts.push(t("重复跳过 {count} 张", { count: duplicateTotal }));
+                    if (result.conflicts > 0) parts.push(t("保留本地评语/标签 {count} 张", { count: result.conflicts }));
+                    if (parsed.invalidCount > 0) parts.push(t("忽略无效条目 {count} 条", { count: parsed.invalidCount }));
+                    setPendingBackup(null);
+                    setBackupNotice(t("备份合并完成：{summary}。", { summary: parts.join(" · ") }));
+                  }}
+                >{t("确认合并")}</button>
+                <button type="button" className="button" onClick={() => setPendingBackup(null)}>{t("取消")}</button>
+              </div>
+            </section>
+          )}
           {entries.length === 0 && <p className="notice">{t("从曲库勾选谱面后，就能在这里编辑推荐。")}</p>}
           {visibleEntries.map((entry) => {
             const index = indexMap.get(entry.key) ?? 0;
@@ -405,14 +446,29 @@ export function CollectionDrawer({
               if (!file) return;
               try {
                 const parsed = parseCollectionBackup(await file.text());
-                const result = onImportBackup(parsed.entries, parsed.scores);
-                const duplicateTotal = result.duplicate + parsed.duplicateInFile;
-                const parts: string[] = [t("新增 {count} 张", { count: result.added })];
-                if (duplicateTotal > 0) parts.push(t("重复跳过 {count} 张", { count: duplicateTotal }));
-                if (result.conflicts > 0) parts.push(t("保留本地评语/标签 {count} 张", { count: result.conflicts }));
-                if (parsed.invalidCount > 0) parts.push(t("忽略无效条目 {count} 条", { count: parsed.invalidCount }));
-                setBackupNotice(t("备份合并完成：{summary}。", { summary: parts.join(" · ") }));
+                const existingMap = new Map(entries.map((item) => [item.key, item]));
+                let added = 0;
+                let duplicate = parsed.duplicateInFile;
+                let conflicts = 0;
+                for (const item of parsed.entries) {
+                  const existing = existingMap.get(item.key);
+                  if (!existing) {
+                    added += 1;
+                  } else {
+                    duplicate += 1;
+                    const sameComment = existing.comment === item.comment;
+                    const sameTags = existing.tags.length === item.tags.length && existing.tags.every((value, idx) => value === item.tags[idx]);
+                    if (!sameComment || !sameTags) conflicts += 1;
+                  }
+                }
+                let scoresCount = 0;
+                for (const [key, score] of Object.entries(parsed.scores)) {
+                  if ((scores[key]?.achievement ?? -1) < score.achievement) scoresCount += 1;
+                }
+                setBackupNotice("");
+                setPendingBackup({ filename: file.name, parsed, added, duplicate, conflicts, scoresCount });
               } catch (error) {
+                setPendingBackup(null);
                 setBackupNotice((error as Error).message);
               }
             }}

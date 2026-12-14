@@ -204,7 +204,7 @@ export function parseCollectionBackup(text: string): BackupParseResult {
   }
   if (!entries.length) {
     throw new Error(invalidCount > 0
-      ? t("备份校验未通过：共 {invalid} 条谱面缺少必要标识或格式无效，未写入清单。", { invalid: invalidCount })
+      ? t("备份文件包含 {count} 条无效谱面，已拒绝导入。请确认导出文件完整且未被篡改。", { count: invalidCount })
       : t("备份文件中找不到有效的清单谱面。"));
   }
   return { entries, scores, invalidCount, duplicateInFile };

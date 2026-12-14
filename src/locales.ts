@@ -541,6 +541,9 @@ const en: Record<string, string> = {
   "保留本地评语/标签 {count} 张": "{count} kept local notes/tags",
   "忽略无效条目 {count} 条": "{count} invalid ignored",
   "备份合并完成：{summary}。": "Backup merged: {summary}.",
+  "备份合并预览": "Backup merge preview",
+  "新增/刷新成绩 {count} 条": "{count} new/improved scores",
+  "确认合并": "Confirm merge",
   "备份文件包含 {count} 条无效谱面，已拒绝导入。请确认导出文件完整且未被篡改。": "Backup rejected: {count} invalid chart entries found. Please check that the exported JSON is complete and unmodified.",
   "已恢复标签「{tag}」，其中 {skipped} 张谱面已达 4 个标签上限，未重复写入。": "Restored tag \"{tag}\". {skipped} chart(s) already had 4 tags and were kept at the limit.",
 };
@@ -899,6 +902,9 @@ const ja: Record<string, string> = {
   "保留本地评语/标签 {count} 张": "ローカル評価を維持 {count} 件",
   "忽略无效条目 {count} 条": "無効項目を除外 {count} 件",
   "备份合并完成：{summary}。": "バックアップ統合完了：{summary}。",
+  "备份合并预览": "バックアップ統合プレビュー",
+  "新增/刷新成绩 {count} 条": "新規・更新スコア {count} 件",
+  "确认合并": "統合を確定",
   "备份文件包含 {count} 条无效谱面，已拒绝导入。请确认导出文件完整且未被篡改。": "無効な譜面データが {count} 件見つかったため、インポートを中止しました。ファイルが破損していないか確認してください。",
   "已恢复标签「{tag}」，其中 {skipped} 张谱面已达 4 个标签上限，未重复写入。": "タグ「{tag}」を復元しました。すでにタグが4個ある {skipped} 譜面は上限を維持しました。",
 };

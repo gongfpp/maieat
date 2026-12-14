@@ -339,21 +339,59 @@ test("undoing custom tag deletion enforces the 4-tag maximum", async t => {
   const p = await open(ctx);
   await pick(p, 0);
   await button(p, "编辑清单");
-  await p.locator(".custom-tag-pool input").fill("临时测试标签");
+  await p.locator(".custom-tag-pool input").fill("测试标签");
   await button(p, "加入标签池");
   const tagButtons = p.locator(".drawer-entries article").first().locator(".tag-editor button");
-  await p.locator(".drawer-entries article").first().getByRole("button", { name: "临时测试标签", exact: true }).click();
+  await p.locator(".drawer-entries article").first().getByRole("button", { name: "测试标签", exact: true }).click();
   await tagButtons.nth(0).click();
   await tagButtons.nth(1).click();
   await tagButtons.nth(2).click();
   assert.equal(await p.locator(".drawer-entries article").first().locator('.tag-editor button[aria-pressed="true"]').count(), 4);
-  await p.locator(".custom-tag-item").filter({ hasText: "临时测试标签" }).locator(".tag-delete-btn").click();
+  await p.locator(".custom-tag-item").filter({ hasText: "测试标签" }).locator(".tag-delete-btn").click();
   await tagButtons.nth(3).click();
   assert.equal(await p.locator(".drawer-entries article").first().locator('.tag-editor button[aria-pressed="true"]').count(), 4);
   await button(p, "撤销删除");
   await p.locator(".drawer-backup-notice").filter({ hasText: "4 个标签上限" }).waitFor();
   const storedTags = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries[0].tags.length);
   assert.equal(storedTags, 4);
+});
+
+test("consecutive removals preserve original order on same-order re-pick and backup merge previews before applying", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await pick(p, 0);
+  await pick(p, 1);
+  await pick(p, 2);
+  await count(p, 3);
+  const originalKeys = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries.map(e => e.key));
+  await p.locator(".chart-card input").nth(0).uncheck();
+  await p.locator(".chart-card input").nth(1).uncheck();
+  await count(p, 1);
+  await pick(p, 0);
+  await pick(p, 1);
+  await count(p, 3);
+  const restoredKeys = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries.map(e => e.key));
+  assert.deepEqual(restoredKeys, originalKeys);
+
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")));
+  await button(p, "编辑清单");
+  await p.locator("dialog textarea").first().fill("本地评语优先");
+  const backup = JSON.stringify({
+    items: [
+      { ...saved.entries[0], comment: "备份旧评语" },
+      saved.entries[1],
+    ],
+  });
+  await p.locator('dialog input[type="file"]').setInputFiles({
+    name: "merge-preview.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(backup, "utf8"),
+  });
+  await p.locator(".backup-preview").waitFor();
+  await p.locator(".backup-preview").filter({ hasText: "保留本地评语/标签 1 张" }).waitFor();
+  await button(p.locator(".backup-preview"), "确认合并");
+  await p.locator(".drawer-backup-notice").filter({ hasText: "备份合并完成" }).waitFor();
+  assert.equal(await p.locator("dialog textarea").first().inputValue(), "本地评语优先");
 });
 
 test("language switch preserves utage type and page number, and EN uses singular 1 chart", async t => {

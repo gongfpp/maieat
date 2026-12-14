@@ -186,6 +186,7 @@ export function App() {
   const cloud = useCloudCollection();
   const currentOwner = cloud.account?.id ?? "guest";
   const [removedStack, setRemovedStack] = useState<Array<{ owner: string; entry: CollectionEntry; index: number; manualOrder: boolean }>>([]);
+  const orderSnapshotRef = useRef<{ owner: string; keys: string[] } | null>(null);
   const { collection, setCollection, storageOk } = cloud;
   const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(
     () => new URLSearchParams(location.search).get("panel") === "import" ? "import" : null,
@@ -236,12 +237,21 @@ export function App() {
   }, [region, catalog, loadAttempt]);
 
   useEffect(() => {
-    if (!removedStack.length) return;
-    const timer = window.setTimeout(() => setRemovedStack([]), 12_000);
+    if (!removedStack.length) {
+      orderSnapshotRef.current = null;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      orderSnapshotRef.current = null;
+      setRemovedStack([]);
+    }, 12_000);
     return () => window.clearTimeout(timer);
   }, [removedStack]);
 
   useEffect(() => {
+    if (orderSnapshotRef.current && orderSnapshotRef.current.owner !== currentOwner) {
+      orderSnapshotRef.current = null;
+    }
     setRemovedStack((stack) => stack.filter((item) => item.owner === currentOwner));
   }, [currentOwner]);
 
@@ -392,10 +402,46 @@ export function App() {
     return query ? `?${query}` : "";
   }, [region, genre, filters, currentPage]);
 
+  function insertBySnapshot(
+    currentEntries: CollectionEntry[],
+    restored: CollectionEntry,
+    fallbackIndex: number,
+    snapshotKeys?: string[],
+  ) {
+    const next = [...currentEntries];
+    if (snapshotKeys) {
+      const pos = snapshotKeys.indexOf(restored.key);
+      if (pos >= 0) {
+        const currentIndexMap = new Map(currentEntries.map((item, idx) => [item.key, idx]));
+        for (let i = pos + 1; i < snapshotKeys.length; i += 1) {
+          const afterIdx = currentIndexMap.get(snapshotKeys[i]);
+          if (afterIdx !== undefined) {
+            next.splice(afterIdx, 0, restored);
+            return next;
+          }
+        }
+        for (let i = pos - 1; i >= 0; i -= 1) {
+          const beforeIdx = currentIndexMap.get(snapshotKeys[i]);
+          if (beforeIdx !== undefined) {
+            next.splice(beforeIdx + 1, 0, restored);
+            return next;
+          }
+        }
+      }
+    }
+    next.splice(Math.min(fallbackIndex, next.length), 0, restored);
+    return next;
+  }
+
   function removeChartWithUndo(key: string) {
     const existingIndex = collection.entries.findIndex((item) => item.key === key);
     const existingEntry = existingIndex >= 0 ? collection.entries[existingIndex] : undefined;
     if (existingEntry) {
+      if (!removedStack.length || orderSnapshotRef.current?.owner !== currentOwner) {
+        orderSnapshotRef.current = { owner: currentOwner, keys: collection.entries.map((item) => item.key) };
+      } else if (!orderSnapshotRef.current.keys.includes(key)) {
+        orderSnapshotRef.current = { owner: currentOwner, keys: [...orderSnapshotRef.current.keys, key] };
+      }
       setRemovedStack((stack) => [
         ...stack.filter((item) => !(item.owner === currentOwner && item.entry.key === key)).slice(-9),
         { owner: currentOwner, entry: existingEntry, index: existingIndex, manualOrder: collection.manualOrder },
@@ -417,14 +463,17 @@ export function App() {
     }
     const cached = removedStack.find((item) => item.owner === currentOwner && item.entry.key === entry.key);
     if (cached) {
+      const snapshotKeys = orderSnapshotRef.current?.owner === currentOwner ? orderSnapshotRef.current.keys : undefined;
       setRemovedStack((stack) => stack.filter((item) => item !== cached));
       setCollection((current) => {
         if (current.entries.some((item) => item.key === cached.entry.key)) return current;
-        const next = [...current.entries];
-        next.splice(Math.min(cached.index, next.length), 0, cached.entry);
+        const next = insertBySnapshot(current.entries, cached.entry, cached.index, snapshotKeys);
         return { ...current, entries: next, manualOrder: current.manualOrder || cached.manualOrder };
       });
       return;
+    }
+    if (orderSnapshotRef.current?.owner === currentOwner && !orderSnapshotRef.current.keys.includes(entry.key)) {
+      orderSnapshotRef.current = { owner: currentOwner, keys: [...orderSnapshotRef.current.keys, entry.key] };
     }
     setCollection((current) => toggleChart(current, entry, true));
   }
@@ -432,11 +481,11 @@ export function App() {
   function undoLastCatalogRemove() {
     const last = removedStack[removedStack.length - 1];
     if (!last) return;
+    const snapshotKeys = orderSnapshotRef.current?.owner === currentOwner ? orderSnapshotRef.current.keys : undefined;
     setRemovedStack((stack) => stack.slice(0, -1));
     setCollection((current) => {
       if (current.entries.some((item) => item.key === last.entry.key)) return current;
-      const next = [...current.entries];
-      next.splice(Math.min(last.index, next.length), 0, last.entry);
+      const next = insertBySnapshot(current.entries, last.entry, last.index, snapshotKeys);
       return { ...current, entries: next, manualOrder: current.manualOrder || last.manualOrder };
     });
   }
@@ -937,8 +986,14 @@ export function App() {
                 });
                 return { restored, skipped };
               }}
-              onMove={(source, target) => setCollection((current) => moveChart(current, source, target))}
-              onMoveToIndex={(key, index) => setCollection((current) => moveChartToIndex(current, key, index))} />
+              onMove={(source, target) => {
+                orderSnapshotRef.current = null;
+                setCollection((current) => moveChart(current, source, target));
+              }}
+              onMoveToIndex={(key, index) => {
+                orderSnapshotRef.current = null;
+                setCollection((current) => moveChartToIndex(current, key, index));
+              }} />
           </Suspense>
         </DrawerErrorBoundary>
       )}
