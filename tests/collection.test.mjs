@@ -48,6 +48,15 @@ async function open(context, path = "") {
 const button = (page, name) => page.getByRole("button", { name, exact: true }).first().click();
 const pick = (page, index) => page.locator(".chart-card input").nth(index).check();
 const count = (page, n) => page.waitForFunction(n => document.querySelector(".collection-summary strong")?.textContent === String(n), n);
+// The UI updates optimistically. Queue the read behind pending guest writes, including other tabs.
+async function savedEntries(page, expectedCount) {
+  const entries = await page.evaluate(() => {
+    const key = "maipick.collection.v2:guest";
+    return navigator.locks.request(key, () => JSON.parse(localStorage.getItem(key)).entries);
+  });
+  assert.equal(entries.length, expectedCount);
+  return entries;
+}
 const account = async context => (await context.request.get(origin + "/api/account")).json();
 const password = "example-test-only";
 
@@ -352,7 +361,7 @@ test("undoing custom tag deletion enforces the 4-tag maximum", async t => {
   assert.equal(await p.locator(".drawer-entries article").first().locator('.tag-editor button[aria-pressed="true"]').count(), 4);
   await button(p, "撤销删除");
   await p.locator(".drawer-backup-notice").filter({ hasText: "4 个标签上限" }).waitFor();
-  const storedTags = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries[0].tags.length);
+  const storedTags = (await savedEntries(p, 1))[0].tags.length;
   assert.equal(storedTags, 4);
 });
 
@@ -363,23 +372,23 @@ test("consecutive removals preserve original order on same-order re-pick and bac
   await pick(p, 1);
   await pick(p, 2);
   await count(p, 3);
-  const originalKeys = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries.map(e => e.key));
+  const originalKeys = (await savedEntries(p, 3)).map(e => e.key);
   await p.locator(".chart-card input").nth(0).uncheck();
   await p.locator(".chart-card input").nth(1).uncheck();
   await count(p, 1);
+  assert.deepEqual((await savedEntries(p, 1)).map(e => e.key), originalKeys.slice(2));
   await pick(p, 0);
   await pick(p, 1);
   await count(p, 3);
-  const restoredKeys = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries.map(e => e.key));
-  assert.deepEqual(restoredKeys, originalKeys);
+  const restored = await savedEntries(p, 3);
+  assert.deepEqual(restored.map(e => e.key), originalKeys);
 
-  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")));
   await button(p, "编辑清单");
   await p.locator("dialog textarea").first().fill("本地评语优先");
   const backup = JSON.stringify({
     items: [
-      { ...saved.entries[0], comment: "备份旧评语" },
-      saved.entries[1],
+      { ...restored[0], comment: "备份旧评语" },
+      restored[1],
     ],
   });
   await p.locator('dialog input[type="file"]').setInputFiles({
@@ -402,7 +411,7 @@ test("backup preview stays visible and tracks edits across tabs before confirmat
   await count(p, 8);
   const other = await open(ctx);
   await count(other, 8);
-  const items = await other.evaluate(() => JSON.parse(localStorage.getItem("maipick.collection.v2:guest")).entries);
+  const items = await savedEntries(other, 8);
   items[0].scoreSnapshot = { source: "generic", achievement: 99.99 };
   await button(p, "编辑清单");
   const last = p.locator(".drawer-entries article").last();

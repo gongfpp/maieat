@@ -30,7 +30,12 @@ jobs:
 
       - name: Install Chromium
         timeout-minutes: 5
-        run: npx playwright install --with-deps chromium --only-shell
+        run: npx playwright install chromium --only-shell
+
+      - name: Check Chromium and install missing system dependencies if needed
+        timeout-minutes: 15
+        run: |
+          node -e "require('playwright').chromium.launch().then(browser => browser.close())" || npx playwright install-deps chromium
 
       - name: Run browser tests
         timeout-minutes: 5
