@@ -95,9 +95,19 @@ const sites = {
     ],
     faqTitle: "FAQ",
     faq: [
-      ["What if a record shows “unmatched”?", "Check that you exported Mainland China maimai DX scores and used the original LXNS file. Verify region, chart type and difficulty. Records without a matching chart are skipped."],
-      ["Do I need an account? Are scores public?", "The CSV is parsed in your browser. Guest scores stay in this browser; when signed in, they sync with your list. Read-only shares never expose personal achievement."],
+      ["What if a record shows “unmatched”?", "Check that you exported Mainland China maimai DX scores and used the original LXNS file. Verify region, chart type (DX vs. Standard) and difficulty. Songs removed from the active catalog or exclusive to Japan/International servers have no matching Mainland China chart and are safely skipped."],
+      ["Do I need an account? Are scores public?", "No account is required. The CSV is parsed entirely inside your browser and never uploaded as a raw file. Guest scores stay in local browser storage; when signed in to maieat, synced scores remain private to your account. Read-only shared lists and exported posters never expose personal achievement rates."],
+      ["How does LXNS compare with Diving Fish (水鱼) for importing scores?", "Both LXNS (落雪咖啡屋) and Diving Fish (水鱼查分器) are popular Mainland China maimai DX score trackers. maieat natively parses the official LXNS score backup CSV because it exports clean UTF-8 columns for song title, chart type, difficulty, and achievement percentage. If you primarily use Diving Fish, you can sync your scores to LXNS first or export a compatible CSV with matching headers."],
+      ["Why does a song show two rows in my CSV (DX and Standard)?", "Many classic maimai songs have both a Standard (STD) chart and a newer DX chart with completely different note patterns and chart constants. maieat matches each row by title, chart type, and difficulty index so your DX achievement never overwrites your Standard achievement."],
+      ["Will re-importing a newer CSV erase my custom notes, tags, or playlist order?", "Never. Re-importing updates only your achievement percentages (always keeping the highest score when duplicate rows exist for the same chart). Your personal recommendation notes, tags, ticked charts, and custom list order remain untouched."],
     ],
+    extraImportSection: {
+      heading: "CSV format, matching rules, and troubleshooting",
+      paragraphs: [
+        "When exporting your backup from LXNS, keep the original UTF-8 CSV file unmodified—avoid re-saving it in Excel with legacy GBK encoding, which can garble Japanese song titles and trigger fuzzy-match warnings. If you prefer pasting text directly into the import box, make sure to include the header row so maieat detects column positions automatically.",
+        "During preview, maieat separates results into exact matches (checked automatically), fuzzy matches that need manual confirmation (for example, songs with alternate punctuation or multiple versions), and unmatched rows. After confirming the import, you can sort or filter any playlist—such as the 13+ score-farming picks or star-slides practice list—while viewing your current achievement rate alongside each chart constant.",
+      ],
+    },
     sourceNote: "See the <a href=\"https://maimai.lxns.net/docs/changelog\">LXNS changelog</a> for CSV export details.",
     sibling: { chart: "LXNS score import", import: "13+ chart picks" },
   },
@@ -190,12 +200,17 @@ function importSchema(site) {
   ];
 }
 
-function structuredData(site, address, title, description, extra) {
+function structuredData(site, address, title, description, extra, dateModified) {
   const root = new URL("/", address).href;
+  const ogImage = new URL("/og-card.png", root).href;
   const graph = [
     {
       "@type": "Article", headline: title, description, inLanguage: site.htmlLang,
       mainEntityOfPage: address, url: address,
+      datePublished: "2026-12-01",
+      dateModified: dateModified || new Date().toISOString().slice(0, 10),
+      image: ogImage,
+      author: { "@type": "Organization", name: "maieat", url: root },
       isPartOf: { "@type": "WebSite", name: "maieat", url: root },
       publisher: { "@type": "Organization", name: "maieat", url: root },
     },
@@ -211,7 +226,7 @@ function structuredData(site, address, title, description, extra) {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
-function layout(home, site, path, title, description, content, sibling, alternates, playlistId, extraSchema = []) {
+function layout(home, site, path, title, description, content, sibling, alternates, playlistId, extraSchema = [], dateModified = "") {
   const address = new URL(path, home).href;
   const pageTitle = `${title} | maieat`;
   const tags = socialTags(address, pageTitle, description, "article", site.ogLocale).map(({ property, name, content }) =>
@@ -236,7 +251,7 @@ ${xDefault}  ${pvuvSnippet}
   <link rel="icon" href="/icon.png" type="image/png">
   <link rel="stylesheet" href="/guides/style.css">
 ${tags}
-  <script type="application/ld+json">${structuredData(site, address, title, description, extraSchema)}</script>
+  <script type="application/ld+json">${structuredData(site, address, title, description, extraSchema, dateModified)}</script>
   <title>${escapeHtml(pageTitle)}</title>
 </head>
 <body${playlistId ? ` class="playlist-page" data-playlist="${playlistId}"` : ""}>
@@ -302,10 +317,30 @@ function portalUrl(source, locale) {
   return url.href;
 }
 
+function playlistSummaryTable(site, songs, id) {
+  const labels = site.code === "zh"
+    ? { summary: "展开全部谱面数据速查表（定数 / 物量 / 打法要点）", song: "曲名", type: "类型", diff: "难度", level: "等级", constant: "定数", notes: "物量", tip: "打法要点" }
+    : site.code === "ja"
+      ? { summary: "全譜面データ一覧表を開く（定数・ノーツ数・ポイント）", song: "曲名", type: "種類", diff: "難易度", level: "レベル", constant: "定数", notes: "ノーツ", tip: "ポイント" }
+      : { summary: "Expand full chart data table (constant, notes & play tips)", song: "Song", type: "Type", diff: "Difficulty", level: "Level", constant: "Constant", notes: "Notes", tip: "Play tip" };
+  const rows = playlists[id].picks.map((pick) => {
+    const song = songs.get(pick.id);
+    const chart = song?.charts.find(({ type, difficultyIndex, status }) =>
+      type === pick.type && difficultyIndex === pick.index && status === "active");
+    if (!song || !chart) return "";
+    const typeLabel = chart.type === "dx" ? "DX" : site.code === "zh" ? "标准" : "STD";
+    const constant = chart.constant == null ? "—" : chart.constant.toFixed(1);
+    const notes = chart.notes?.total ?? "—";
+    return `<tr><td><a href="#${escapeHtml(pick.id)}">${escapeHtml(song.title)}</a></td><td>${escapeHtml(typeLabel)}</td><td>${escapeHtml(chart.difficulty)}</td><td>${escapeHtml(chart.level || "—")}</td><td>${escapeHtml(constant)}</td><td>${escapeHtml(String(notes))}</td><td>${escapeHtml(pick.tip[site.code] || "")}</td></tr>`;
+  }).filter(Boolean).join("");
+  return `<details class="guide-table-wrap"><summary>${escapeHtml(labels.summary)}</summary><div class="data-table-wrap"><table class="data-table"><thead><tr><th>${escapeHtml(labels.song)}</th><th>${escapeHtml(labels.type)}</th><th>${escapeHtml(labels.diff)}</th><th>${escapeHtml(labels.level)}</th><th>${escapeHtml(labels.constant)}</th><th>${escapeHtml(labels.notes)}</th><th>${escapeHtml(labels.tip)}</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}
+
 function playlistCards(site, songs, id) {
   const cards = playlists[id].picks.map((pick) => renderPick(site, songs, pick, id)).filter(Boolean);
   return `<h2>${escapeHtml(site.picksHeading(cards.length))}</h2>
-    <div class="guide-grid">${cards.join("")}</div>`;
+    <div class="guide-grid">${cards.join("")}</div>
+    ${playlistSummaryTable(site, songs, id)}`;
 }
 
 function playlistLinks(site, active) {
@@ -342,7 +377,8 @@ export function guidePages(home) {
 
   for (const [code, base] of Object.entries(sites)) {
     const site = { ...base, code };
-    const source = site.source(escapeHtml(catalog.dataVersion), escapeHtml(catalog.sources.catalog.fetchedAt.slice(0, 10)));
+    const snapshotDate = catalog.sources.catalog.fetchedAt.slice(0, 10);
+    const source = site.source(escapeHtml(catalog.dataVersion), escapeHtml(snapshotDate));
     const chartPage = layout(home, site, site.chart, site.chartTitle, site.chartDescription, `
       ${playlistCards(site, songs, "13-plus")}
       <section class="playlist-method">
@@ -357,16 +393,18 @@ export function guidePages(home) {
       <ol>${site.how.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol>
       <p class="source-note">${source}</p>`,
     { href: site.importPath, label: site.sibling.chart }, alternates, "13-plus",
-    [itemListSchema(site, songs, "13-plus", new URL(site.chart, home).href)]);
+    [itemListSchema(site, songs, "13-plus", new URL(site.chart, home).href)], snapshotDate);
 
+    const extraImportHtml = site.extraImportSection ? `<h2>${escapeHtml(site.extraImportSection.heading)}</h2>${site.extraImportSection.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}` : "";
     const importPage = layout(home, site, site.importPath, site.importTitle, site.importDescription, `
       <a class="action" href="${escapeHtml(site.home)}?panel=import">${escapeHtml(site.openImport)}</a>
       <h2>${escapeHtml(site.importSection)}</h2>
       <ol class="steps">${site.steps.map((step) => `<li>${step}</li>`).join("")}</ol>
+      ${extraImportHtml}
       <h2>${escapeHtml(site.faqTitle)}</h2>
       <dl class="faq">${site.faq.map(([question, answer]) => `<dt>${escapeHtml(question)}</dt><dd>${escapeHtml(answer)}</dd>`).join("")}</dl>
       <p class="source-note">${site.sourceNote}</p>`,
-    { href: site.chart, label: site.sibling.import }, importAlternates, undefined, importSchema(site));
+    { href: site.chart, label: site.sibling.import }, importAlternates, undefined, importSchema(site), snapshotDate);
 
     pages.set(site.chart, chartPage);
     pages.set(site.importPath, importPage);
@@ -385,7 +423,7 @@ export function guidePages(home) {
         </section>
         <p class="source-note">${source}</p>`,
       { href: site.importPath, label: site.sibling.chart }, languages, id,
-      [itemListSchema(site, songs, id, new URL(site.home + path, home).href)]));
+      [itemListSchema(site, songs, id, new URL(site.home + path, home).href)], snapshotDate));
     }
   }
   return pages;

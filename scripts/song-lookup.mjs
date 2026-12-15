@@ -39,6 +39,8 @@ const LOCALES = {
     ],
     latestTitle: "最近下架的曲目",
     latestNote: "日服公告中带明确下架日期的曲目。点一首直接查看它的全服状态。",
+    removedArchiveHref: "/removed-songs/",
+    removedArchiveLabel: "查看完整下架曲目对照表（含国服与日服公告）→",
     aliasTitle: "试试这些别名",
     aliasNote: "这些是玩家社区常用的叫法，不是官方曲名。",
     faqTitle: "常见问题",
@@ -96,8 +98,8 @@ const LOCALES = {
     ogLocale: "en_US",
     label: "English",
     shortLabel: "EN",
-    title: "maimai DX Song Lookup — All Regions, Removals & Community Aliases",
-    description: "Search maimai DX songs across mainland China, Japan, International and the United States. Search Chinese, English or Japanese titles and community aliases; see charts, constants and removal dates.",
+    title: "maimai DX Song Lookup — All Servers & Removal Dates",
+    description: "Search 1,800+ maimai DX songs across CN, JP, International & US servers by EN/JA/ZH title or community alias, with chart constants and removal dates.",
     keywords: "maimai DX song lookup,maimai song search,maimai removed songs,maimai aliases,maimai DX 楽曲検索,全服查曲,舞萌查曲",
     eyebrow: "maimai DX · Mainland China / Japan / International / United States",
     h1: "maimai DX song lookup",
@@ -111,6 +113,8 @@ const LOCALES = {
     ],
     latestTitle: "Recently removed",
     latestNote: "Songs with an explicit removal date in SEGA notices. Open one to see its status on every server.",
+    removedArchiveHref: "/en/removed-songs/",
+    removedArchiveLabel: "View full removed songs archive (Japan SEGA dates & Mainland China) →",
     aliasTitle: "Try a community alias",
     aliasNote: "These are player nicknames, not official titles.",
     faqTitle: "Frequently asked questions",
@@ -118,7 +122,9 @@ const LOCALES = {
       ["Why is Chinese server data missing for some songs?", "The Chinese catalog is a snapshot from LXNS. It covers songs that are or were available there; a missing entry does not prove the song never appeared."],
       ["Why does a removal date say “not recorded”?", "The Chinese snapshot keeps chart status but not per-chart removal dates. Japanese dates come from SEGA notices. Unknown values are not invented."],
       ["Why do several cards share the same title?", "Different utage or regional versions can share a title. Their charts and catalog IDs differ, so they are listed separately instead of being merged."],
-      ["How often is the data updated?", "This page reads a static snapshot; the generation date is shown near the top. Regenerate the catalog when upstream data changes."],
+      ["Why is a song removed in Japan still playable in Mainland China (or vice versa)?", "Music licenses in maimai DX are cleared separately by region and operator. Because Mainland China runs on a different version schedule and local licensing cycle from Japan, International, and US cabinets, a track removed in Japan can remain playable in Mainland China for months—and conversely, some tracks are pulled earlier in Mainland China while staying active overseas."],
+      ["How can I check chart constants and build a score-farming list?", "Click any song card to inspect its BASIC through Re:MASTER chart levels, constants, and regional versions. To organize charts you want to grind for DX Rating, open the main maieat catalog to tick charts, import LXNS scores, add personal play notes, and export a shareable poster."],
+      ["How often is the data updated?", "This page reads a static snapshot compiled from DXRating, SaltMeta, LXNS, and SEGA official notices; the generation date is shown near the top. Regenerate the catalog whenever upstream data or removal announcements change."],
     ],
     footer: "maieat is an unofficial maimai DX player tool, not affiliated with SEGA or regional operators. Catalog data comes from DXRating, SaltMeta, LXNS and SEGA notices.",
     footerSourceTitle: "Data sources",
@@ -183,6 +189,8 @@ const LOCALES = {
     ],
     latestTitle: "最近削除された楽曲",
     latestNote: "SEGA のお知らせに削除日が明記されている楽曲です。選ぶと全サーバーの状態を確認できます。",
+    removedArchiveHref: "/ja/removed-songs/",
+    removedArchiveLabel: "削除曲一覧（日本版公式お知らせ・中国版削除記録）をすべて見る →",
     aliasTitle: "別名で試す",
     aliasNote: "プレイヤー間の呼び名で、公式曲名ではありません。",
     faqTitle: "よくある質問",
@@ -332,7 +340,23 @@ function headExtras(home, locale) {
       operatingSystem: "Web",
       inLanguage: meta.hreflang,
       description: meta.description,
-      offers: { "@type": "Offer", price: "0", priceCurrency: "CNY" },
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      name: meta.h1,
+      description: meta.description,
+      url: address,
+      inLanguage: meta.hreflang,
+      dateModified: checkedOn,
+      creator: { "@type": "Organization", name: "maieat", url: home },
+      isBasedOn: [
+        "https://dxrating.net/",
+        "https://github.com/realtvop/SaltMeta",
+        "https://maimai.lxns.net/songs",
+        "https://info-maimai.sega.jp/",
+      ],
     },
     {
       "@context": "https://schema.org",
@@ -465,6 +489,7 @@ ${headExtras(home, locale)}
       <h2 id="latest-heading">${escapeHtml(meta.latestTitle)}</h2>
       <p class="section-note">${escapeHtml(meta.latestNote)}</p>
       <ol class="removed-list">${latestItems}</ol>
+      <p class="section-note"><a href="${escapeHtml(meta.removedArchiveHref)}">${escapeHtml(meta.removedArchiveLabel)}</a></p>
     </section>
     <section class="info-section shell" aria-labelledby="alias-heading">
       <h2 id="alias-heading">${escapeHtml(meta.aliasTitle)}</h2>

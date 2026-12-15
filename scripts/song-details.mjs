@@ -73,8 +73,56 @@ export function songDetailPages(home) {
         <ul class="sources" aria-label="${copy.source}">${record.sources.map(([label, href], i) =>
           `<li><a href="${escapeHtml(href)}">${escapeHtml(code === "en" ? label : copy.source + " " + (i + 1))}</a></li>`).join("")}</ul>
       </article>`).join("");
-      const schema = JSON.stringify({ "@context": "https://schema.org", "@type": "WebPage", name: title,
-        url: address, description, inLanguage: copy.lang, dateModified: checkedOn }).replace(/</g, "\\u003c");
+      const songName = nameFor(song, code);
+      const faqRegionAnswer = song.availability.map((record, index) =>
+        `${copy.regions[index]}: ${statusText(record)}${record.date ? ` (${copy.date} ${format.format(new Date(record.date))})` : ""}`).join("; ");
+      const faqQ1 = code === "zh"
+        ? `舞萌 DX 还能打《${songName}》吗？`
+        : code === "ja"
+          ? `maimai DXで「${songName}」は現在プレイできますか？`
+          : `Can you still play ${songName} in maimai DX?`;
+      const faqQ2 = code === "zh"
+        ? `《${songName}》在国服、日服、国际服和美服的状态分别是什么？`
+        : code === "ja"
+          ? `「${songName}」の中国版・日本版・海外版・米国版の配信状況は？`
+          : `What is ${songName}'s availability across Mainland China, Japan, International, and US servers?`;
+      const faqA1 = code === "en" ? song.answer : `${songName}${artist}：${statusSummary}`;
+      const schema = JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebPage",
+            name: title,
+            url: address,
+            description,
+            inLanguage: copy.lang,
+            dateModified: checkedOn,
+          },
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "maieat", item: new URL("/", home).href },
+              { "@type": "ListItem", position: 2, name: copy.lookup, item: new URL(pathFor(copy), home).href },
+              { "@type": "ListItem", position: 3, name: songName, item: address },
+            ],
+          },
+          {
+            "@type": "FAQPage",
+            mainEntity: [
+              {
+                "@type": "Question",
+                name: faqQ1,
+                acceptedAnswer: { "@type": "Answer", text: faqA1 },
+              },
+              {
+                "@type": "Question",
+                name: faqQ2,
+                acceptedAnswer: { "@type": "Answer", text: `${faqRegionAnswer}. (${copy.checked}: ${checkedOn})` },
+              },
+            ],
+          },
+        ],
+      }).replace(/</g, "\\u003c");
       pages.set(path, `<!doctype html>
 <html lang="${copy.lang}">
 <head>

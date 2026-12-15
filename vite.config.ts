@@ -6,7 +6,9 @@ import { homeCopy } from "./src/home-copy";
 import { localeMeta, localeOrder } from "./src/locales";
 import type { Locale } from "./src/locales";
 import { guidePages } from "./scripts/guides.mjs";
+import { buildLlmsFullTxt, buildLlmsTxt } from "./scripts/llms.mjs";
 import { escapeHtml, socialTags } from "./scripts/page-meta.mjs";
+import { removedSongsPages } from "./scripts/removed-songs.mjs";
 import { songDetailPages } from "./scripts/song-details.mjs";
 import { songLookupPages } from "./scripts/song-lookup.mjs";
 
@@ -45,6 +47,10 @@ function homeSchema(home: string, code: Locale) {
         description: copy.summary,
         applicationCategory: "GameApplication",
         operatingSystem: "Web",
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        screenshot: new URL("/og-card.png", home).href,
+        dateModified: new Date().toISOString().slice(0, 10),
+        publisher: { "@type": "Organization", name: "maieat", url: home },
       },
       {
         "@type": "FAQPage",
@@ -109,6 +115,7 @@ export default defineConfig(({ mode, command }) => {
     ...songLookupPages(home),
     ...songDetailPages(home),
     ...guidePages(home),
+    ...removedSongsPages(home),
   ]);
   const zh = homeCopy("zh");
   const zhDescription = zh.description ?? zh.summary;
@@ -207,7 +214,9 @@ export default defineConfig(({ mode, command }) => {
         const locations = paths.map((path) =>
           `<url><loc>${new URL(path, home).href}</loc><lastmod>${lastmod}</lastmod></url>`).join("\n");
         this.emitFile({ type: "asset", fileName: "robots.txt",
-          source: `User-agent: *\nDisallow: /api/\nSitemap: ${home}sitemap.xml\n` });
+          source: `User-agent: *\nDisallow: /api/\nSitemap: ${home}sitemap.xml\n# LLM context: ${home}llms.txt\n` });
+        this.emitFile({ type: "asset", fileName: "llms.txt", source: buildLlmsTxt(home) });
+        this.emitFile({ type: "asset", fileName: "llms-full.txt", source: buildLlmsFullTxt(home) });
         this.emitFile({ type: "asset", fileName: "sitemap.xml",
           source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations}\n</urlset>\n` });
       },
