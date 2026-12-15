@@ -842,7 +842,7 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
 }
 .chart-level { justify-items:end; gap:5px; }
 .chart-level strong { font-weight:800; }
-.chart-level span:not(.imported-score), .chart-meta .constant {
+.chart-level span:not(.imported-score):not(.gain-badge), .chart-meta .constant {
   display:inline-block;
   min-width:33px;
   text-align:center;

@@ -259,7 +259,7 @@ function drawSlotCard(
   ctx.fillStyle = "#fff";
   ctx.fillText(constText, tx + 5, y + 44.5);
 
-  const typeLabel = item.entry.type === "dx" ? "DX" : t(types[item.entry.type]);
+  const typeLabel = item.entry.type === "dx" ? "DX" : item.entry.type === "standard" ? "STD" : t(types[item.entry.type]);
   ctx.font = `700 10.5px ${face}`;
   const typeW = Math.ceil(ctx.measureText(typeLabel).width) + 9;
   const typeX = tx + constW + 5;
@@ -293,12 +293,13 @@ function drawSlotCard(
 
   ctx.textAlign = "right";
   ctx.font = `900 16px ${mono}`;
+  const ratingText = String(item.rating);
+  const rtW = Math.ceil(ctx.measureText(ratingText).width);
   ctx.fillStyle = theme.titleInk;
-  ctx.fillText(String(item.rating), x + cardW - 10, y + 85);
+  ctx.fillText(ratingText, x + cardW - 10, y + 85);
   ctx.font = `700 10px ${mono}`;
   ctx.fillStyle = theme.subInk;
-  const rtW = ctx.measureText(String(item.rating)).width;
-  ctx.fillText("Rt", x + cardW - 14 - rtW - 6, y + 84);
+  ctx.fillText("Rt", x + cardW - 10 - rtW - 4, y + 84);
   ctx.textAlign = "left";
 }
 

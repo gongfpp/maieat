@@ -1,4 +1,4 @@
-import { face, lines, loadJacket, rounded, strokeRounded, wrap } from "./posterDrawing";
+import { face, lines, loadJacket, rounded, roundRectPath, strokeRounded, wrap } from "./posterDrawing";
 import { checkMark } from "./record";
 import { createSleeve } from "./sleeve";
 import { difficultyColors } from "./chartTheme";
@@ -289,8 +289,7 @@ function drawJacket(context: CanvasRenderingContext2D, theme: Theme, title: stri
   if (image) {
     const side = Math.min(image.naturalWidth, image.naturalHeight);
     context.save();
-    context.beginPath();
-    context.roundRect(x, y, jacketSize, jacketSize, 9);
+    roundRectPath(context, x, y, jacketSize, jacketSize, 9);
     context.clip();
     context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, x, y, jacketSize, jacketSize);
     context.restore();
@@ -318,8 +317,7 @@ function paintCard(
   const boxWidth = width - insetLeft - insetRight;
 
   context.save();
-  context.beginPath();
-  context.roundRect(x, y, width, height, 13);
+  roundRectPath(context, x, y, width, height, 13);
   context.clip();
 
   context.fillStyle = "#151d24";
@@ -430,8 +428,7 @@ function paintCard(
 
 function paintGroupHeader(context: CanvasRenderingContext2D, theme: Theme, group: GroupHeader) {
   context.save();
-  context.beginPath();
-  context.roundRect(group.x, group.y, group.width, group.height, 9);
+  roundRectPath(context, group.x, group.y, group.width, group.height, 9);
   context.clip();
   context.fillStyle = "rgba(255, 255, 255, 0.07)";
   context.fillRect(group.x, group.y, group.width, group.height);
@@ -661,8 +658,7 @@ export async function createPoster(
 
       // Reuse the catalog's record grooves and checked circle on the exported print.
       context.save();
-      context.beginPath();
-      context.roundRect(margin, headerTop, innerWidth, headerBoxHeight, 14);
+      roundRectPath(context, margin, headerTop, innerWidth, headerBoxHeight, 14);
       context.clip();
       context.lineWidth = 1.5;
       context.strokeStyle = "#ffffff22";

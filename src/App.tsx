@@ -317,6 +317,7 @@ export function App() {
   const b15Set = useMemo(() => new Set(b15List), [b15List]);
   const b50Summary = useMemo(() => computeB50(entries, collection.scores, b15List), [entries, collection.scores, b15List]);
   const hasB50Scores = b50Summary.b35.length > 0 || b50Summary.b15.length > 0;
+  const activeGainOnly = filters.gainOnly && hasB50Scores;
   const nearMiss = useMemo(() => hasB50Scores ? findNearMissCharts(entries, collection.scores, b50Summary) : [], [hasB50Scores, entries, collection.scores, b50Summary]);
   const defaultSort: SortMode = filters.playlist ? "playlist" : "level-desc";
   const effectiveSort: SortMode = (
@@ -340,7 +341,7 @@ export function App() {
         && (!tokens.length || matchesQuery(entry, tokens))
         && (!filters.version || entry.version === filters.version)
         && (!filters.b15Only || isB15)
-        && (!filters.gainOnly || !hasB50Scores || computeRatingGain(entry, collection.scores[entry.key], b50Summary, isB15) > 0)
+        && (!activeGainOnly || computeRatingGain(entry, collection.scores[entry.key], b50Summary, isB15) > 0)
         && (!filters.difficulty || entry.difficulty === filters.difficulty)
         && (!filters.type || entry.type === filters.type)
         && (!filters.levels.length || (entry.level !== null && filters.levels.includes(entry.level)))
@@ -351,7 +352,7 @@ export function App() {
       scores: collection.scores,
       versionOrder,
     });
-  }, [entries, deferredQuery, filters.includeInactive, filters.playlist, filters.song, filters.version, filters.b15Only, filters.gainOnly, filters.difficulty, filters.type, filters.levels, genre, activeSelection, effectiveSort, collection.scores, versionOrder, b15Set, hasB50Scores, b50Summary]);
+  }, [entries, deferredQuery, filters.includeInactive, filters.playlist, filters.song, filters.version, filters.b15Only, activeGainOnly, filters.difficulty, filters.type, filters.levels, genre, activeSelection, effectiveSort, collection.scores, versionOrder, b15Set, b50Summary]);
 
   const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, lastPage);
@@ -361,7 +362,7 @@ export function App() {
   const heading = genre === allGenres
     ? filters.playlist ? playlistTitle(filters.playlist, locale) : copy.heading
     : genre === selectedGenre ? t("已选谱面") : genre;
-  const canReset = genre !== allGenres || filters.includeInactive || filters.b15Only || filters.gainOnly || filters.query || filters.levels.length
+  const canReset = genre !== allGenres || filters.includeInactive || filters.b15Only || activeGainOnly || filters.query || filters.levels.length
     || filters.type || filters.difficulty || filters.version || filters.playlist || filters.song || Boolean(filters.sort);
   const selectedInRegion = collection.entries.filter((entry) => entry.region === region).length;
 
@@ -448,7 +449,7 @@ export function App() {
     if (filters.query.trim()) params.set("q", filters.query.trim());
     if (filters.version) params.set("version", filters.version);
     if (filters.b15Only) params.set("b15", "1");
-    if (filters.gainOnly) params.set("gain", "1");
+    if (activeGainOnly) params.set("gain", "1");
     if (filters.difficulty) params.set("difficulty", filters.difficulty);
     if (filters.type) params.set("type", filters.type);
     if (filters.levels.length) params.set("levels", filters.levels.join(","));
@@ -457,7 +458,7 @@ export function App() {
     if (currentPage > 1) params.set("page", String(currentPage));
     const query = params.toString();
     return query ? `?${query}` : "";
-  }, [region, genre, filters, currentPage]);
+  }, [region, genre, filters, activeGainOnly, currentPage]);
 
   function insertBySnapshot(
     currentEntries: CollectionEntry[],
@@ -554,7 +555,7 @@ export function App() {
     if (filters.query.trim()) chips.push({ id: "query", label: `“${filters.query.trim()}”`, clear: () => updateFilters({ query: "" }) });
     if (filters.version) chips.push({ id: "version", label: filters.version, clear: () => updateFilters({ version: "" }) });
     if (filters.b15Only) chips.push({ id: "b15", label: t("仅看 B15 新歌"), clear: () => updateFilters({ b15Only: false }) });
-    if (filters.gainOnly) chips.push({ id: "gain", label: t("仅看可涨分"), clear: () => updateFilters({ gainOnly: false }) });
+    if (activeGainOnly) chips.push({ id: "gain", label: t("仅看可涨分"), clear: () => updateFilters({ gainOnly: false }) });
     if (filters.type) chips.push({ id: "type", label: t(types[filters.type as ChartType]), clear: () => updateFilters({ type: "" }) });
     if (filters.difficulty) chips.push({ id: "difficulty", label: filters.difficulty, clear: () => updateFilters({ difficulty: "" }) });
     for (const level of filters.levels) {
@@ -562,7 +563,7 @@ export function App() {
     }
     if (filters.includeInactive) chips.push({ id: "inactive", label: t("包含历史/下架"), clear: () => updateFilters({ includeInactive: false }) });
     return chips;
-  }, [genre, filters]);
+  }, [genre, filters, activeGainOnly]);
 
   const utilities = <>
       <nav className="language-switch" aria-label={t("语言")}>

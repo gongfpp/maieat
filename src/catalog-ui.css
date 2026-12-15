@@ -561,7 +561,7 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.gain-badge {
+.chart-level .gain-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
