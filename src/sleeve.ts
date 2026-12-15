@@ -7,7 +7,7 @@ import { jacketUrl } from "./jackets";
 import { encodePng } from "./png";
 import type { PosterImage } from "./poster";
 import { face, lines, loadJacket, rounded, strokeRounded, wrap } from "./posterDrawing";
-import { achievementRank, chartRating, targetRatings } from "./rating";
+import { achievementRank, chartRating, fcLabel, targetRatings } from "./rating";
 import { checkMark, vinyl } from "./record";
 import { posterDomain, siteName } from "./site";
 
@@ -269,15 +269,17 @@ export async function createSleeve(
       if (targets) {
         ctx.font = `650 15px ${face}`;
         ctx.fillStyle = theme.accent;
-        ctx.fillText(`SSS+ ${targets.sssPlus}    ·    SSS ${targets.sss}`, textX, y + 14);
+        ctx.fillText(`AP ${targets.ap}  ·  SSS+ ${targets.sssPlus}  ·  SSS ${targets.sss}`, textX, y + 14, textWidth);
         y += 23;
       }
       if (score) {
-        const rt = chartRating(entry.constant, score.achievement);
+        const rt = chartRating(entry.constant, score.achievement, score.fc);
+        const fc = fcLabel(score.fc);
+        const rank = achievementRank(score.achievement);
         const prefix = document.documentElement.lang.startsWith("zh") ? "我的 " : "";
         ctx.font = `750 16px ${face}`;
         ctx.fillStyle = gold;
-        ctx.fillText(`${prefix}${score.achievement.toFixed(4)}% (${achievementRank(score.achievement)})${rt === null ? "" : "   Rt " + rt}`, textX, y + 17, textWidth);
+        ctx.fillText(`${prefix}${score.achievement.toFixed(4)}% (${fc ? `${rank} · ${fc}` : rank})${rt === null ? "" : "   Rt " + rt}`, textX, y + 17, textWidth);
       }
       if (notes.length || tags.length) {
         rounded(ctx, inset, noteTop + 2, 3, bottom - noteTop - 24, 1.5, gold);

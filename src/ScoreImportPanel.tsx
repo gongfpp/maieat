@@ -4,6 +4,7 @@ import { trackEvent } from "./analytics";
 import { displayTitle, regions, types } from "./catalog";
 import type { ChartEntry, Region } from "./catalog";
 import { locale, localeMeta, t } from "./i18n";
+import { fcLabel, fcRank } from "./rating";
 import { matchScores, sourceLabels } from "./scoreImport";
 import type { ScoreMatch, ScoreSource } from "./scoreImport";
 import type { Collection, ScoreSnapshot } from "./collection";
@@ -96,15 +97,17 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
 
   function confirm() {
     if (!matches.length || !approved.size) return;
+    const isBetter = (next: ScoreSnapshot, prev?: ScoreSnapshot) =>
+      !prev || next.achievement > prev.achievement || (next.achievement === prev.achievement && fcRank(next.fc) > fcRank(prev.fc));
     const best: Record<string, ScoreSnapshot> = {};
     for (const index of approved) {
       const { chart, score } = matches[index];
-      if (chart && score && (best[chart.key]?.achievement ?? -1) < score.achievement) best[chart.key] = score;
+      if (chart && score && isBetter(score, best[chart.key])) best[chart.key] = score;
     }
     let added = 0, improved = 0, unchanged = 0;
     for (const [key, score] of Object.entries(best)) {
       if (!scores[key]) added++;
-      else if (score.achievement > scores[key].achievement) improved++;
+      else if (isBetter(score, scores[key])) improved++;
       else unchanged++;
     }
     if (added + improved) onImport(best);
@@ -202,7 +205,7 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
                 }} />
                 <span>
                   <strong>{match.chart ? displayTitle(match.chart.title) : match.input}</strong>
-                  <small>{match.chart && `${t(types[match.chart.type])} · ${match.chart.difficulty} · ${match.score?.achievement}% · `}{match.reason}</small>
+                  <small>{match.chart && `${t(types[match.chart.type])} · ${match.chart.difficulty} · ${match.score?.achievement}%${fcLabel(match.score?.fc) ? ` · ${fcLabel(match.score?.fc)}` : ""} · `}{match.reason}</small>
                 </span>
                 <span className="match-status" data-match={match.status}>{labels[match.status]}</span>
               </label>

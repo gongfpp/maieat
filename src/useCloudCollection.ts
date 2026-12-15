@@ -28,7 +28,7 @@ function comparable(collection: Collection | null) {
   const current = collection ?? emptyCollection;
   const { scores } = current;
   return JSON.stringify([...listFields(current),
-    Object.keys(scores).sort().map((key) => [key, scores[key].source, scores[key].achievement]),
+    Object.keys(scores).sort().map((key) => [key, scores[key].source, scores[key].achievement, scores[key].fc ?? ""]),
   ]);
 }
 

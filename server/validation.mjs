@@ -63,10 +63,11 @@ export function cleanCollection(value) {
     if (Object.keys(value.scores).length > 50000) throw new RequestError(413, "累计成绩不能超过 50,000 张谱面。");
     for (const [key, score] of Object.entries(value.scores)) {
       if (!key.startsWith('["') || key.length > 240 || !score || !["lxns", "diving-fish", "generic"].includes(score.source)
-        || !Number.isFinite(score.achievement) || score.achievement < 0 || score.achievement > 101) {
+        || !Number.isFinite(score.achievement) || score.achievement < 0 || score.achievement > 101
+        || (score.fc !== undefined && !["fc", "fcp", "ap", "app"].includes(score.fc))) {
         throw new RequestError(400, "成绩格式无效。");
       }
-      scores[key] = { source: score.source, achievement: score.achievement };
+      scores[key] = { source: score.source, achievement: score.achievement, ...(score.fc ? { fc: score.fc } : {}) };
     }
   }
   return { entries, manualOrder: value.manualOrder, scores };

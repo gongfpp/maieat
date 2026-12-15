@@ -14,7 +14,7 @@ import { ScoreImportPanel } from "./ScoreImportPanel";
 import { SharePanel } from "./Share";
 import { CustomTagPool, presetTags, readCustomTags, saveCustomTags, TagEditor } from "./TagEditor";
 import { t } from "./i18n";
-import { chartRating, fcLabel } from "./rating";
+import { chartRating, fcLabel, fcRank } from "./rating";
 
 const panelTitles = {
   entries: "我的推荐清单", poster: "推荐图", import: "导入成绩", share: "分享清单", account: "账号与同步",
@@ -88,7 +88,11 @@ export function CollectionDrawer({
       return false;
     });
     const updates = Object.fromEntries(Object.entries(parsed.scores)
-      .filter(([key, score]) => (scores[key]?.achievement ?? -1) < score.achievement));
+      .filter(([key, score]) => {
+        const prev = scores[key];
+        return !prev || score.achievement > prev.achievement
+          || (score.achievement === prev.achievement && fcRank(score.fc) > fcRank(prev.fc));
+      }));
     const duplicate = parsed.duplicateInFile + parsed.entries.length - additions.length;
     const scoresCount = Object.keys(updates).length;
     const summary = [t("新增 {count} 张", { count: additions.length })];
