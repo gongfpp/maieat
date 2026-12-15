@@ -14,12 +14,13 @@ const labels = { exact: t("精确匹配"), fuzzy: t("待确认"), unmatched: t("
 const batch = 30;
 const maxBytes = 6 * 1024 * 1024;
 
-export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
+export function ScoreImportPanel({ region, entries, scores, cloud, onImport, onOpenB50 }: {
   region: Region;
   entries: ChartEntry[];
   scores: Collection["scores"];
   cloud: ReturnType<typeof useCloudCollection>;
   onImport: (scores: Record<string, ScoreSnapshot>) => void;
+  onOpenB50?: () => void;
 }) {
   const [source, setSource] = useState<ScoreSource>(region === "cn" ? "lxns" : "generic");
   const [content, setContent] = useState("");
@@ -119,7 +120,14 @@ export function ScoreImportPanel({ region, entries, scores, cloud, onImport }: {
   return (
     <div className="task-panel import-panel">
       <div className="import-overview">
-        <a href={localeMeta[locale].importGuidePath} target="_blank" rel="noopener">{t("落雪成绩导入指南")} <span aria-hidden="true">↗</span></a>
+        <div className="import-overview-head">
+          <a href={localeMeta[locale].importGuidePath} target="_blank" rel="noopener">{t("落雪成绩导入指南")} <span aria-hidden="true">↗</span></a>
+          {savedCount > 0 && onOpenB50 && (
+            <button type="button" className="button primary b50-inline-cta" onClick={onOpenB50}>
+              <Icon name="photo" size={14} />{t("查看 B50 海报")}
+            </button>
+          )}
+        </div>
         <p role="status">{t("当前区服已导入 {count} 张谱面的成绩。", { count: savedCount })} {syncStatus}</p>
       </div>
       <div className="task-fields">

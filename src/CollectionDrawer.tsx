@@ -9,15 +9,17 @@ import type { useCloudCollection } from "./useCloudCollection";
 import { Icon } from "./Icon";
 import { Jacket } from "./Jacket";
 import { AccountPanel } from "./AccountPanel";
+import { B50Panel } from "./B50Panel";
 import { PosterPanel } from "./PosterPanel";
 import { ScoreImportPanel } from "./ScoreImportPanel";
 import { SharePanel } from "./Share";
 import { CustomTagPool, presetTags, readCustomTags, saveCustomTags, TagEditor } from "./TagEditor";
+import type { B50Summary } from "./b50";
 import { t } from "./i18n";
 import { chartRating, fcLabel, fcRank } from "./rating";
 
 const panelTitles = {
-  entries: "我的推荐清单", poster: "推荐图", import: "导入成绩", share: "分享清单", account: "账号与同步",
+  entries: "我的推荐清单", poster: "推荐图", b50: "B50 预估与海报", import: "导入成绩", share: "分享清单", account: "账号与同步",
 };
 export type DrawerMode = keyof typeof panelTitles;
 
@@ -26,6 +28,8 @@ interface Props {
   scores: Collection["scores"];
   region: Region;
   catalog: ChartEntry[];
+  b50: B50Summary;
+  dataVersion?: string;
   cloud: ReturnType<typeof useCloudCollection>;
   mode: DrawerMode;
   onChange: (mode: DrawerMode) => void;
@@ -55,7 +59,7 @@ interface Drag {
 }
 
 export function CollectionDrawer({
-  entries, scores, region, catalog, cloud, mode, onChange, onImport, onImportBackup,
+  entries, scores, region, catalog, b50, dataVersion, cloud, mode, onChange, onImport, onImportBackup,
   onClose, lastRemoved, onUndoRemove, onRemove, onUpdate, onRemoveTag, onRestoreTag, onMove, onMoveToIndex,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -291,7 +295,8 @@ export function CollectionDrawer({
         </header>
         {mode !== "entries" ? <div className="drawer-entries">
           {mode === "poster" && <PosterPanel entries={entries} preferredRegion={region} accountName={cloud.account?.name} scores={scores} />}
-          {mode === "import" && <ScoreImportPanel key={region} region={region} entries={catalog} scores={scores} cloud={cloud} onImport={onImport} />}
+          {mode === "b50" && <B50Panel region={region} summary={b50} dataVersion={dataVersion} accountName={cloud.account?.name} onOpenImport={() => onChange("import")} />}
+          {mode === "import" && <ScoreImportPanel key={region} region={region} entries={catalog} scores={scores} cloud={cloud} onImport={onImport} onOpenB50={() => onChange("b50")} />}
           {mode === "account" && <AccountPanel cloud={cloud} />}
           {mode === "share" && <SharePanel entries={entries} />}
         </div> : <>

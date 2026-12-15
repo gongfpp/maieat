@@ -2,56 +2,56 @@
   "sources": {
     "catalog": {
       "url": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true&version=26000",
-      "fetchedAt": "2026-12-15T12:27:18.459395+00:00",
+      "fetchedAt": "2026-12-15T14:54:02.570280+00:00",
       "updatedAt": null,
       "sha256": "cd6ab214c4d17afa70eb2cce282edb11971fb80c9bd7edf117d4dc386350adfd"
     },
     "aliases": {
       "url": "https://maimai.lxns.net/api/v0/maimai/alias/list",
-      "fetchedAt": "2026-12-15T12:27:21.526890+00:00",
+      "fetchedAt": "2026-12-15T14:54:03.827637+00:00",
       "updatedAt": null,
       "sha256": "429d4c1f1b33efecd4263fc620bcf4270328b1ee28f6fead6aed90b5806452d2"
     },
     "history": {
       "25500": {
         "url": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true&version=25500",
-        "fetchedAt": "2026-12-15T12:27:22.297632+00:00",
+        "fetchedAt": "2026-12-15T14:54:04.388551+00:00",
         "updatedAt": null,
         "sha256": "ac343210341b5f1243fa0640886d5ea98a8ba0ed1f9d32ce1f432e86f3fb8c8c"
       },
       "25000": {
         "url": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true&version=25000",
-        "fetchedAt": "2026-12-15T12:27:25.566572+00:00",
+        "fetchedAt": "2026-12-15T14:54:06.104390+00:00",
         "updatedAt": null,
         "sha256": "826f5afe83f9ed1469895fe848e4a94357a7f0b9c57c12137d7ddd029a6078c1"
       },
       "24000": {
         "url": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true&version=24000",
-        "fetchedAt": "2026-12-15T12:27:29.056942+00:00",
+        "fetchedAt": "2026-12-15T14:54:06.553484+00:00",
         "updatedAt": null,
         "sha256": "e0398a3f2a37b585bfbd6e956bfb74012ed924663b70dd957ff32fa4387700a2"
       },
       "23000": {
         "url": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true&version=23000",
-        "fetchedAt": "2026-12-15T12:27:29.717359+00:00",
+        "fetchedAt": "2026-12-15T14:54:06.884090+00:00",
         "updatedAt": null,
         "sha256": "25e3a217d75435b6e0ae2e54fb98db761ec27d976dbe7205681d9a5feeb28c4d"
       },
       "22000": {
         "url": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true&version=22000",
-        "fetchedAt": "2026-12-15T12:27:30.825059+00:00",
+        "fetchedAt": "2026-12-15T14:54:07.374640+00:00",
         "updatedAt": null,
         "sha256": "18d76355c94f8fd0949e819eaf64766a926541d4de6c861e3c6b42edc8e5beec"
       },
       "21000": {
         "url": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true&version=21000",
-        "fetchedAt": "2026-12-15T12:27:31.721678+00:00",
+        "fetchedAt": "2026-12-15T14:54:07.679520+00:00",
         "updatedAt": null,
         "sha256": "00382a5ffd32844834e7f0ec45237f6a11281dbed6da65f9c5161a9f081899f0"
       },
       "20000": {
         "url": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true&version=20000",
-        "fetchedAt": "2026-12-15T12:27:32.472665+00:00",
+        "fetchedAt": "2026-12-15T14:54:08.048052+00:00",
         "updatedAt": null,
         "sha256": "0958c82a2957abf5f28e11c3d1491a1d03ec977cf13280868090bc347a1f74d7"
       }

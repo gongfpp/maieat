@@ -378,10 +378,10 @@ def sega_comparison(official, songs):
     only_dxrating = library_counts - sega_counts
     return {
         "officialRows": len(official),
-        "officialCharts": sega_counts.total(),
-        "matchingChartRows": (sega_counts & library_counts).total(),
-        "unmatchedOfficialRows": only_official.total(),
-        "unmatchedDxRatingRows": only_dxrating.total(),
+        "officialCharts": sum(sega_counts.values()),
+        "matchingChartRows": sum((sega_counts & library_counts).values()),
+        "unmatchedOfficialRows": sum(only_official.values()),
+        "unmatchedDxRatingRows": sum(only_dxrating.values()),
         "officialExamples": [list(row) for row in list(only_official)[:8]],
         "dxRatingExamples": [list(row) for row in list(only_dxrating)[:8]],
     }

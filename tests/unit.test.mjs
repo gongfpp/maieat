@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, resolve } from "node:path";
+
+// Allow Node's native TypeScript runner to resolve extensionless relative TS imports & Vite JSON imports in src/.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith(".") && context.parentURL?.startsWith("file:")) {
+      const parentDir = dirname(fileURLToPath(context.parentURL));
+      const tsCandidate = resolve(parentDir, `${specifier}.ts`);
+      if (existsSync(tsCandidate)) {
+        return { url: pathToFileURL(tsCandidate).href, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url.startsWith("file:") && url.endsWith(".json")) {
+      return { format: "json", source: readFileSync(fileURLToPath(url), "utf8"), shortCircuit: true };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+// Minimal browser global stub for src/i18n.ts imported by src/scoreImport.ts.
+globalThis.document ??= { documentElement: { lang: "zh-CN" } };
+
+const { apBonus, chartRating, fcLabel, fcRank, normalizeFc, targetRatings } = await import("../src/rating.ts");
+const { b15Versions } = await import("../src/catalog.ts");
+const { computeB50, ratingPlate } = await import("../src/b50.ts");
+const { mergeScores } = await import("../src/collection.ts");
+const { matchScores } = await import("../src/scoreImport.ts");
+const { cleanCollection } = await import("../server/validation.mjs");
+
+test("2027 rating: AP / AP+ grants +1 DX Rating and targetRatings exposes ap/sssPlus/sss", () => {
+  assert.equal(chartRating(14.0, 100.5), 315);
+  assert.equal(chartRating(14.0, 100.5, "fc"), 315);
+  assert.equal(chartRating(14.0, 100.5, "fcp"), 315);
+  assert.equal(chartRating(14.0, 100.5, "ap"), 316);
+  assert.equal(chartRating(14.0, 100.5, "app"), 316);
+  assert.equal(apBonus("ap"), 1);
+  assert.equal(apBonus("app"), 1);
+  assert.equal(apBonus("fcp"), 0);
+  assert.deepEqual(targetRatings(14.0), { ap: 316, sssPlus: 315, sss: 302 });
+  assert.equal(normalizeFc("AP+"), "app");
+  assert.equal(fcLabel("app"), "AP+");
+  assert.ok(fcRank("app") > fcRank("ap") && fcRank("ap") > fcRank("fcp") && fcRank("fcp") > fcRank("fc"));
+});
+
+test("b15Versions: CN 2027 and JP CiRCLE/MAGiCAL use 2-version B15 pool; older versions use 1", () => {
+  const cn2027 = {
+    region: "cn",
+    schemaVersion: 1,
+    dataVersion: "舞萌DX 2027",
+    sources: { catalog: { url: "", fetchedAt: "" } },
+    versions: ["舞萌DX 2024", "舞萌DX 2025", "舞萌DX 2026", "舞萌DX 2027"],
+    songs: [],
+  };
+  assert.deepEqual(b15Versions(cn2027), ["舞萌DX 2026", "舞萌DX 2027"]);
+
+  const cn2025 = { ...cn2027, dataVersion: "舞萌DX 2025", versions: ["舞萌DX 2024", "舞萌DX 2025"] };
+  assert.deepEqual(b15Versions(cn2025), ["舞萌DX 2025"]);
+
+  const jpMagical = {
+    ...cn2027,
+    region: "jp",
+    dataVersion: "MAGiCAL",
+    versions: ["PRiSM PLUS", "CiRCLE", "MAGiCAL"],
+  };
+  assert.deepEqual(b15Versions(jpMagical), ["CiRCLE", "MAGiCAL"]);
+});
+
+test("computeB50: splits B35/B15 by 2-version pool, includes AP+1, ignores utage/inactive", () => {
+  const makeEntry = (id, version, constant, opts = {}) => ({
+    key: JSON.stringify(["cn", String(id), opts.type ?? "dx", 3]),
+    region: "cn",
+    songId: String(id),
+    title: `Song ${id}`,
+    artist: "Artist",
+    genre: "舞萌",
+    jacket: null,
+    aliases: [],
+    searchText: `song ${id}`,
+    type: opts.type ?? "dx",
+    difficultyIndex: 3,
+    difficulty: "MASTER",
+    level: "14",
+    constant,
+    version,
+    status: opts.status ?? "active",
+  });
+
+  const entries = [
+    makeEntry(1, "舞萌DX 2025", 14.0),
+    makeEntry(2, "舞萌DX 2026", 14.0),
+    makeEntry(3, "舞萌DX 2027", 14.0),
+    makeEntry(4, "舞萌DX 2027", 14.9, { type: "utage" }),
+    makeEntry(5, "舞萌DX 2025", 14.9, { status: "removed" }),
+  ];
+  const scores = {
+    [entries[0].key]: { achievement: 100.5, fc: "fc", importedAt: "2026-12-15T00:00:00Z" },
+    [entries[1].key]: { achievement: 100.5, fc: "ap", importedAt: "2026-12-15T00:00:00Z" },
+    [entries[2].key]: { achievement: 100.5, fc: "app", importedAt: "2026-12-15T00:00:00Z" },
+    [entries[3].key]: { achievement: 100.5, fc: "app", importedAt: "2026-12-15T00:00:00Z" },
+    [entries[4].key]: { achievement: 100.5, fc: "app", importedAt: "2026-12-15T00:00:00Z" },
+  };
+
+  const summary = computeB50(entries, scores, ["舞萌DX 2026", "舞萌DX 2027"]);
+  assert.equal(summary.b35.length, 1);
+  assert.equal(summary.b15.length, 2);
+  assert.equal(summary.b35Total, 315);
+  assert.equal(summary.b15Total, 632); // 316 + 316 with AP+1
+  assert.equal(summary.total, 947);
+  assert.equal(summary.apCount, 2);
+  assert.equal(summary.sssPlusCount, 3);
+  assert.equal(ratingPlate(15200).label, "RAINBOW");
+});
+
+test("scoreImport: parses LXNS /bests { standard, dx } payload with fc and song_id % 10000 fallback", () => {
+  const entries = [
+    {
+      key: JSON.stringify(["cn", "834", "dx", 3]),
+      region: "cn",
+      songId: "834",
+      title: "PANDORA PARADOXXX",
+      artist: "削除",
+      genre: "舞萌",
+      jacket: null,
+      aliases: [],
+      searchText: "pandora paradoxxx",
+      type: "dx",
+      difficultyIndex: 3,
+      difficulty: "MASTER",
+      level: "14+",
+      constant: 14.9,
+      version: "舞萌DX 2026",
+      status: "active",
+    },
+  ];
+  const payload = JSON.stringify({
+    code: 200,
+    data: {
+      standard: [],
+      dx: [{ id: 10834, type: "dx", level_index: 3, achievements: 100.6543, fc: "ap" }],
+    },
+  });
+  const rows = matchScores(payload, "lxns", "cn", entries);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, "exact");
+  assert.equal(rows[0].score?.achievement, 100.6543);
+  assert.equal(rows[0].score?.fc, "ap");
+});
+
+test("mergeScores & server cleanCollection preserve fc and upgrade same-achievement fcRank", () => {
+  const key = JSON.stringify(["cn", "834", "dx", 3]);
+  const merged = mergeScores(
+    { [key]: { achievement: 100.5, fc: "fc", importedAt: "2026-12-14T00:00:00Z" } },
+    { [key]: { achievement: 100.5, fc: "ap", importedAt: "2026-12-15T00:00:00Z" } },
+  );
+  assert.equal(merged[key].fc, "ap");
+
+  const cleaned = cleanCollection({
+    manualOrder: false,
+    entries: [],
+    scores: { [key]: { source: "lxns", achievement: 100.5, fc: "app" } },
+  });
+  assert.equal(cleaned.scores[key].fc, "app");
+
+  assert.throws(() => cleanCollection({
+    manualOrder: false,
+    entries: [],
+    scores: { [key]: { source: "lxns", achievement: 100.5, fc: "bogus" } },
+  }), { status: 400 });
+});

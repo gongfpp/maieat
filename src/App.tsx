@@ -3,6 +3,7 @@ import { chartStyle } from "./chartTheme";
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { trackEvent } from "./analytics";
+import { computeB50 } from "./b50";
 import { b15Versions, catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, matchesQuery, queryTokens, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
 import { MAX_TAGS, mergeScores, moveChart, moveChartToIndex, normalizeTags, removeChart, toggleChart } from "./collection";
@@ -306,6 +307,7 @@ export function App() {
   const versionOrder = useMemo(() => new Map((catalog?.versions ?? []).map((version, index) => [version, index])), [catalog]);
   const b15List = useMemo(() => catalog ? b15Versions(catalog) : [], [catalog]);
   const b15Set = useMemo(() => new Set(b15List), [b15List]);
+  const b50Summary = useMemo(() => computeB50(entries, collection.scores, b15List), [entries, collection.scores, b15List]);
   const defaultSort: SortMode = filters.playlist ? "playlist" : "level-desc";
   const effectiveSort: SortMode = (
     ((filters.sort === "rating-desc" || filters.sort === "score-desc" || filters.sort === "score-asc") && !hasRegionScores)
@@ -374,6 +376,7 @@ export function App() {
   function openDrawer(mode: DrawerMode) {
     setDrawerMode(mode);
     if (mode === "poster") trackEvent("poster_open", { region, count: collection.entries.length });
+    else if (mode === "b50") trackEvent("b50_open", { region, total: b50Summary.total });
     else if (mode === "import") trackEvent("score_import_open", { region });
     else if (mode === "account") trackEvent("account_panel_open");
   }
@@ -537,6 +540,14 @@ export function App() {
         onFocus={prefetchDrawer}
         onClick={() => openDrawer("import")}
       ><Icon name="upload" size={15}/>{t("导入成绩")}</button>
+      <button
+        className="button header-utility"
+        type="button"
+        title={t("查看 2027 预估 B50（含 AP+1 与双版本 B15）并生成成绩海报")}
+        onPointerEnter={prefetchDrawer}
+        onFocus={prefetchDrawer}
+        onClick={() => openDrawer("b50")}
+      ><Icon name="photo" size={15}/>{t("B50 海报")}</button>
   </>;
   const feedback = <button type="button" className="feedback-link" onClick={() => {
     setFeedbackOpen(true);
@@ -769,6 +780,26 @@ export function App() {
                   ))}
                 </div>
               )}
+              {hasRegionScores && (
+                <section className="b50-banner" aria-label={t("2027 B50 预估")}>
+                  <div className="b50-banner-metrics">
+                    <span className="b50-banner-total">
+                      <small>{t("预估 Rating")}</small>
+                      <strong>{b50Summary.total}</strong>
+                    </span>
+                    <span className="b50-banner-chip">B35 {b50Summary.b35Total}{b50Summary.b35Floor !== null ? ` · ${t("地板 {rt}", { rt: b50Summary.b35Floor })}` : ` (${b50Summary.b35.length}/35)`}</span>
+                    <span className="b50-banner-chip b15">B15 {b50Summary.b15Total}{b50Summary.b15Floor !== null ? ` · ${t("地板 {rt}", { rt: b50Summary.b15Floor })}` : ` (${b50Summary.b15.length}/15)`}</span>
+                    {b50Summary.apCount > 0 && <span className="b50-banner-chip ap">AP+1 ×{b50Summary.apCount}</span>}
+                  </div>
+                  <button
+                    type="button"
+                    className="button primary b50-poster-btn"
+                    onPointerEnter={prefetchDrawer}
+                    onFocus={prefetchDrawer}
+                    onClick={() => openDrawer("b50")}
+                  ><Icon name="photo" size={14}/>{t("查看 B50 海报")}</button>
+                </section>
+              )}
               <div className="results-bar">
                 <p aria-live="polite">
                   {filtered.length === 1 ? t("共 1 张谱面") : t("共 {count} 张谱面", { count: number.format(filtered.length) })}
@@ -970,6 +1001,7 @@ export function App() {
         <DrawerErrorBoundary key={drawerRetryKey} onRetry={retryDrawer} onClose={() => setDrawerMode(null)}>
           <Suspense fallback={<DrawerFallback onClose={() => setDrawerMode(null)} />}>
             <LazyDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
+              b50={b50Summary} dataVersion={catalog?.dataVersion}
               cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
               onImport={(scores) => setCollection((current) => {
                 const combined = mergeScores(current.scores, scores);

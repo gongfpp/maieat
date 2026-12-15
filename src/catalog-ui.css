@@ -440,3 +440,124 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
 @media(max-width:940px) {
   .hero-mascot { display: none; }
 }
+
+/* B50 summary bar & drawer panel */
+.b50-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid #b8e0d0;
+  background: linear-gradient(105deg, #f2fcf7 0%, #e4f7ee 100%);
+  box-shadow: 0 2px 8px #103f370d;
+}
+.b50-banner-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.b50-banner-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-right: 6px;
+}
+.b50-banner-total small {
+  font-size: 11px;
+  font-weight: 700;
+  color: #2f6659;
+}
+.b50-banner-total strong {
+  font-size: 20px;
+  font-weight: 900;
+  color: #0b4037;
+  font-variant-numeric: tabular-nums;
+}
+.b50-banner-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ffffffd9;
+  border: 1px solid #c6e2d6;
+  color: #164f42;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.b50-banner-chip.b15 {
+  background: #fff9e3;
+  border-color: #ecd17b;
+  color: #6b4c00;
+}
+.b50-banner-chip.ap {
+  background: #fef1c7;
+  border-color: #e4b644;
+  color: #784900;
+}
+.b50-poster-btn {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+.import-overview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.b50-inline-cta {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.b50-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.b50-stat-card {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #d5e5de;
+  background: #f8fcfa;
+}
+.b50-stat-card.primary {
+  background: linear-gradient(125deg, #10453b, #1a6d5a);
+  border-color: #1a6d5a;
+  color: #fff;
+}
+.b50-stat-card span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #467065;
+}
+.b50-stat-card.primary span,
+.b50-stat-card.primary small {
+  color: #c5f2e1;
+}
+.b50-stat-card strong {
+  font-size: 20px;
+  font-weight: 900;
+  color: #0e3d34;
+  font-variant-numeric: tabular-nums;
+}
+.b50-stat-card.primary strong {
+  color: #ffda69;
+}
+.b50-stat-card small {
+  font-size: 11px;
+  color: #54756c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

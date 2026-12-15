@@ -143,7 +143,10 @@ export async function createSleeve(
   const cards: PosterImage["cards"] = [];
   const images = new Map<string, HTMLImageElement | undefined>();
   const urls = new Set(entries.map(jacketUrl).filter((url): url is string => !!url));
-  await Promise.all([...urls].map(async url => images.set(url, await loadJacket(url, signal))));
+  const [mascot] = await Promise.all([
+    loadJacket(`${import.meta.env.BASE_URL}mascot/eat.png`, signal),
+    ...([...urls].map(async url => images.set(url, await loadJacket(url, signal)))),
+  ]);
   signal.throwIfAborted();
 
   function masthead() {
@@ -313,9 +316,15 @@ export async function createSleeve(
     ctx.font = `bold 16px ${mono}`;
     ctx.fillStyle = theme.light;
     ctx.fillText(posterDomain, inset, cursor + 37);
-    ctx.textAlign = "right";
+    const credit = t("由 {site} 生成", { site: siteName });
     ctx.font = `650 14px ${face}`;
-    ctx.fillText(t("由 {site} 生成", { site: siteName }), end, cursor + 37);
+    if (mascot) {
+      const stamp = 26;
+      const textW = ctx.measureText(credit).width;
+      ctx.drawImage(mascot, end - textW - stamp - 6, cursor + 19, stamp, stamp);
+    }
+    ctx.textAlign = "right";
+    ctx.fillText(credit, end, cursor + 37);
     ctx.textAlign = "left";
     // One lit tick for each chart, flanked by a quiet runout groove.
     for (let i = -10; i <= 10; i++) {
