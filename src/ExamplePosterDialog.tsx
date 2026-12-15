@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartEntry, Region } from "./catalog";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
+import { vinyl } from "./record";
 import { Icon } from "./Icon";
 import { Jacket } from "./Jacket";
 import { t } from "./i18n";
@@ -94,16 +95,18 @@ export function ExamplePosterDialog({ region, catalog, compact, open, onOpen, on
     return () => modal.close();
   }, [open]);
 
-  const [wide, setWide] = useState(() => matchMedia("(min-width: 1000px)").matches);
+  const record = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const query = matchMedia("(min-width: 1000px)");
-    const change = () => setWide(query.matches);
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  }, []);
-  const renderPreview = (wide && !compact) || open;
+    const ctx = record.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 360, 360);
+    vinyl(ctx, 180, 180, 179, region === "cn" ? "#ffda69" : "#e3c0ff");
+  }, [region, compact]);
   useEffect(() => {
-    if (!renderPreview || !sampleEntries.length) return;
+    if (!open || !sampleEntries.length) {
+      setPreview(null);
+      return;
+    }
     const controller = new AbortController();
     let objectUrl = "";
     setPreview(null);
@@ -125,16 +128,16 @@ export function ExamplePosterDialog({ region, catalog, compact, open, onOpen, on
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [region, sampleEntries, sampleScores, renderPreview]);
+  }, [region, sampleEntries, sampleScores, open]);
 
   return (
     <>
     <button type="button" className="example-trigger" disabled={!catalog.length} onClick={onOpen}>
       <span className="example-label"><Icon name="photo" size={15}/>{t("看成品示例")}<Icon name="arrow" size={14}/></span>
       {!compact && <span className="cover-art" aria-hidden="true">
-        <span className="record" />
-        {sampleEntries.slice(0, 2).map(entry => <Jacket entry={entry} key={entry.key} />)}
-        {wide && preview && <img className="sample-print" src={preview.url} alt="" />}
+        <canvas ref={record} className="record" width="360" height="360" />
+        {sampleEntries[0] && <Jacket entry={sampleEntries[0]} />}
+        <span className="glint" />
       </span>}
     </button>
     {open && <dialog

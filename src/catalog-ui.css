@@ -49,16 +49,16 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
 .example-trigger:focus-visible { outline-offset:-4px; }
 .example-label { position:absolute; z-index:1; bottom:13px; right:18px; padding:8px 13px; background:#103f37; border-radius:30px; font-size:12px; font-weight:700; box-shadow:0 4px 10px #122f2740; }
 .cover-art { position:absolute; inset:0; }
-.cover-art .jacket, .sample-print { position:absolute; border:3px solid #fff; box-shadow:0 6px 14px #123b3952; border-radius:10px; }
-.cover-art .jacket { width:100px; right:62%; top:22%; transform:rotate(-14deg); }
-.cover-art .jacket + .jacket { right:12%; top:4%; transform:rotate(14deg); }
-.sample-print { width:min(53%,226px); top:12%; right:24%; transform:rotate(-5deg); }
-.record {
-  position:absolute; right:1%; top:7%; height:110%; aspect-ratio:1; border-radius:50%;
-  background:radial-gradient(circle,#ffec9e 0 5%,#ef7f77 5% 24%,transparent 25%),
-    conic-gradient(from 50deg,transparent,#9cd8c94d,transparent 32% 50%,#9cd8c94d,transparent 82%),
-    repeating-radial-gradient(#163d38 0 2px,#0a2728 2px 4px);
+.cover-art .jacket {
+  position:absolute; width:124px; top:13%; right:calc(12% + 116px); transform:rotate(-9deg);
+  border:3px solid #fffdf0; box-shadow:0 7px 18px #00262160; border-radius:6px;
 }
+.record { position:absolute; width:142px; top:-4%; right:12%; transform:rotate(9deg); filter:drop-shadow(0 5px 6px #12342555); }
+.glint {
+  position:absolute; width:26px; height:32px; top:17%; right:calc(12% + 264px); background:#0f6453;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+}
+.cover-art::before { content:""; position:absolute; top:44%; right:calc(12% + 286px); width:11px; height:11px; border-radius:50%; background:#ef8b49; }
 .playlist-strip { display:flex; align-items:center; gap:9px; overflow:auto; padding:12px 1px 14px; scrollbar-width:thin; }
 .playlist-strip a { flex:0 0 auto; display:flex; gap:9px; align-items:center; background:white; border:1px solid var(--line);
   border-radius:10px; padding:5px 11px 5px 5px; font-weight:650; font-size:12px; color:#24473f; text-decoration:none; }
@@ -122,10 +122,13 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
   .content { padding-inline:16px; }
   .hero-copy { max-width:61%; }
 }
+@media(max-width:1199px) {
+  .glint,.cover-art::before { display:none; }
+}
 @media(max-width:999px) {
   .catalog-hero { padding:16px; }
-  .cover-art .jacket { width:79px; right:39%; }
-  .cover-art .jacket + .jacket { right:18%; }
+  .cover-art .jacket { width:102px; right:calc(5% + 93px); }
+  .record { width:118px; right:5%; }
 }
 @media(max-width:940px) {
   .layout { display:block; }
@@ -152,9 +155,8 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
   .hero-hint { font-size:11px; }
   .region-label { font-size:11px; }
   .example-trigger { width:33%; }
-  .cover-art .jacket { width:58%; top:13%; right:28%; border-width:2px; border-radius:7px; }
-  .cover-art .jacket + .jacket { width:50%; top:21%; right:10%; }
-  .record { top:6%; height:auto; width:81%; right:-6%; }
+  .cover-art .jacket { width:59%; top:12%; right:36%; border-width:2px; border-radius:4px; }
+  .record { top:7%; width:69%; right:-4%; }
   .example-label { right:8px; bottom:9px; font-size:11px; padding:7px 10px; gap:4px; }
   .example-label svg:first-child { display:none; }
   .playlist-strip { gap:7px; padding-block:10px; margin-right:-12px; padding-right:12px; scrollbar-width:none; }
@@ -300,8 +302,8 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
   .collection-summary strong { animation:count-pop 160ms ease-out; }
   @keyframes count-pop { 50% { transform:scale(1.14); } }
   .chart-grid,.extra-filter,#catalog-tools[data-open=true],.catalog-undo-toast { animation:result-enter 170ms ease-out; }
-  .sample-print,.cover-art .jacket,.playlist-strip a { transition:translate 180ms ease; }
-  .example-trigger:hover .sample-print,.example-trigger:hover .jacket,.playlist-strip a:hover { translate:0 -3px; }
+  .record,.cover-art .jacket,.playlist-strip a { transition:translate 180ms ease; }
+  .example-trigger:hover .record,.example-trigger:hover .jacket,.playlist-strip a:hover { translate:0 -3px; }
 }
 @media(forced-colors:active) { .chart-select input { appearance:auto; } }
 

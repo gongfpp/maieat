@@ -553,3 +553,64 @@ test("poster columns snap and preserve the reading position across fullscreen an
   assert.equal((await download).suggestedFilename(), "maieat-cn.png");
   await p.getByText("已开始下载", { exact: true }).waitFor();
 });
+
+test("short posters keep both edges of the artwork in mobile reading view", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await p.setViewportSize({ width: 320, height: 568 });
+  for (let i = 1; i <= 5; i++) {
+    await pick(p, i - 1);
+    if (i % 2 === 0) continue;
+    await button(p, "生成推荐图");
+    const image = p.locator(".viewer[aria-busy=false] .poster-preview");
+    await image.evaluate(img => img.decode());
+    const [w, h] = await image.evaluate(img => [img.naturalWidth, img.naturalHeight]);
+    assert.ok(w >= 1080 && h > w);
+    await button(p, "阅读");
+    const visible = await image.evaluate(img => {
+      const frame = img.closest(".zoom-frame");
+      const x = img.getBoundingClientRect().left - frame.getBoundingClientRect().left;
+      const margin = img.width * .05;
+      return x + margin >= 0 && x + img.width - margin <= frame.clientWidth;
+    });
+    assert.ok(visible);
+    await button(p, "关闭");
+    await p.locator(".collection-drawer[open]").waitFor({ state: "hidden" });
+  }
+});
+
+test("grouped short exports wrap long notes, retain tags and hide excluded scores", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  for (const i of [3, 0, 6]) await pick(p, i);
+  await count(p, 3);
+  const entries = await savedEntries(p, 3);
+  await p.evaluate(entries => {
+    entries[0].comment = "跟着节拍读谱 🎶 ".repeat(35) + "\n最后一段";
+    entries[0].tags = ["双押", "交互", "纵连", "体力"];
+    localStorage.setItem("maipick.collection.v2:guest", JSON.stringify({
+      entries, manualOrder: true, scores: { [entries[0].key]: { source: "generic", achievement: 99.4567 } },
+    }));
+    localStorage.setItem("maieat.poster.group", "true");
+    localStorage.setItem("maieat.poster.scores", "false");
+  }, entries);
+  await p.reload();
+  await count(p, 3);
+  await p.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    window.prints = [];
+    CanvasRenderingContext2D.prototype.fillText = function (value, x, y, ...args) {
+      const pos = this.getTransform().transformPoint({ x, y });
+      if (pos.y >= 0 && pos.y < this.canvas.height) window.prints.push(value);
+      return draw.call(this, value, x, y, ...args);
+    };
+  });
+  await button(p, "生成推荐图");
+  await p.locator(".viewer[aria-busy=false] img").evaluate(img => img.decode());
+  const text = await p.evaluate(() => window.prints.join("\n"));
+  assert.match(text, /最后一段/);
+  assert.match(text, /#双押.*#交互.*#纵连.*#体力/);
+  assert.match(text, /Lv\. [^\n]+ +\/ +\d+ 张谱面/);
+  assert.doesNotMatch(text, /99\.4567/);
+  assert.match(text, /maieat\.gongfpp\.com/);
+});

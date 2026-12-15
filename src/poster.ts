@@ -1,3 +1,6 @@
+import { face, lines, loadJacket, rounded, strokeRounded, wrap } from "./posterDrawing";
+import { checkMark } from "./record";
+import { createSleeve } from "./sleeve";
 import { difficultyColors } from "./chartTheme";
 import { displayTitle, levelRank, regions, types } from "./catalog";
 import type { Region } from "./catalog";
@@ -8,8 +11,6 @@ import { encodePng } from "./png";
 import { achievementRank, chartRating, targetRatings } from "./rating";
 import { posterDomain, siteName } from "./site";
 
-const face = '"Microsoft YaHei UI", "PingFang SC", "Hiragino Sans", sans-serif';
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const margin = 26;
 const gap = 12;
 const insetLeft = 16;
@@ -149,64 +150,6 @@ export interface PosterImage {
   height: number;
 }
 
-function wrapTokens(text: string): string[] {
-  const tokens: string[] = [];
-  const pattern = /[A-Za-z0-9][A-Za-z0-9'’./+-]*[.,!?:;)]?|\s+/g;
-  let lastIndex = 0;
-  for (const match of text.matchAll(pattern)) {
-    const index = match.index ?? 0;
-    if (index > lastIndex) {
-      for (const { segment } of graphemes.segment(text.slice(lastIndex, index))) {
-        tokens.push(segment);
-      }
-    }
-    tokens.push(match[0]);
-    lastIndex = index + match[0].length;
-  }
-  if (lastIndex < text.length) {
-    for (const { segment } of graphemes.segment(text.slice(lastIndex))) {
-      tokens.push(segment);
-    }
-  }
-  return tokens;
-}
-
-function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
-  if (!text.trim()) return [];
-  const lines: string[] = [];
-  for (const paragraph of text.replace(/\r\n?/g, "\n").split("\n")) {
-    let line = "";
-    for (const token of wrapTokens(paragraph)) {
-      if (line && context.measureText(line + token).width > width) {
-        lines.push(line.trimEnd());
-        const next = token.trimStart();
-        if (next && context.measureText(next).width > width) {
-          line = "";
-          for (const { segment } of graphemes.segment(next)) {
-            if (line && context.measureText(line + segment).width > width) {
-              lines.push(line.trimEnd());
-              line = segment.trimStart();
-            } else line += segment;
-          }
-        } else {
-          line = next;
-        }
-      } else if (!line && context.measureText(token.trimStart()).width > width) {
-        for (const { segment } of graphemes.segment(token.trimStart())) {
-          if (line && context.measureText(line + segment).width > width) {
-            lines.push(line.trimEnd());
-            line = segment.trimStart();
-          } else line += segment;
-        }
-      } else {
-        line += token;
-      }
-    }
-    lines.push(line.trimEnd());
-  }
-  return lines;
-}
-
 function labelLayout(context: CanvasRenderingContext2D, tags: string[], noteWidth: number) {
   context.font = tagFont;
   let left = 0;
@@ -307,25 +250,6 @@ function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, 
 
 function localeScorePrefix() {
   return document.documentElement.lang.startsWith("zh") ? "我的 " : "";
-}
-
-function rounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, fill: string | CanvasGradient) {
-  context.beginPath();
-  context.roundRect(x, y, w, h, radius);
-  context.fillStyle = fill;
-  context.fill();
-}
-
-function strokeRounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, stroke: string, lineWidth = 1) {
-  context.beginPath();
-  context.roundRect(x, y, w, h, radius);
-  context.strokeStyle = stroke;
-  context.lineWidth = lineWidth;
-  context.stroke();
-}
-
-function lines(context: CanvasRenderingContext2D, text: string[], x: number, y: number, step: number) {
-  for (const [index, line] of text.entries()) context.fillText(line, x, y + step * index);
 }
 
 function buildBlurredBackdrop(image: HTMLImageElement): HTMLCanvasElement | undefined {
@@ -528,25 +452,6 @@ function paintGroupHeader(context: CanvasRenderingContext2D, theme: Theme, group
   context.textAlign = "left";
 }
 
-function loadJacket(url: string, signal: AbortSignal) {
-  return new Promise<HTMLImageElement | undefined>((resolve) => {
-    const image = new Image();
-    const done = (result?: HTMLImageElement) => {
-      window.clearTimeout(timeout);
-      signal.removeEventListener("abort", stop);
-      image.onload = image.onerror = null;
-      if (!result) image.removeAttribute("src");
-      resolve(result);
-    };
-    const stop = () => done();
-    const timeout = window.setTimeout(stop, 3_500);
-    signal.addEventListener("abort", stop, { once: true });
-    image.onload = () => done(image);
-    image.onerror = stop;
-    image.src = url;
-  });
-}
-
 function buildHeaderPills(
   context: CanvasRenderingContext2D,
   theme: Theme,
@@ -601,6 +506,19 @@ function buildHeaderPills(
   return pills;
 }
 
+function levelGroups(entries: CollectionEntry[]) {
+  const levelBuckets = new Map<string, CollectionEntry[]>();
+  for (const entry of entries) {
+    const levelKey = entry.level ?? "";
+    const bucket = levelBuckets.get(levelKey);
+    if (bucket) bucket.push(entry);
+    else levelBuckets.set(levelKey, [entry]);
+  }
+  return [...levelBuckets.entries()].sort(
+    ([a], [b]) => levelRank(b || null) - levelRank(a || null),
+  );
+}
+
 export async function createPoster(
   region: Region,
   entries: CollectionEntry[],
@@ -626,6 +544,10 @@ export async function createPoster(
   const entryIndex = new Map(entries.map((entry, idx) => [entry.key, idx]));
 
   const headerPills = buildHeaderPills(context, theme, entries, scores);
+  if (count <= 5) {
+    return createSleeve(context, region, entries, heading, scores, headerPills.map(p => p.text),
+      groupByLevel ? levelGroups(entries) : undefined, signal);
+  }
   const pillsTotalWidth = headerPills.reduce((sum, pill) => sum + pill.width, 0) + Math.max(0, headerPills.length - 1) * 8;
   const stackHeaderPills = headerPills.length > 0 && (columns === 1 || innerWidth - 92 - pillsTotalWidth - 20 < 280);
   const headerBoxHeight = stackHeaderPills ? 124 : 90;
@@ -657,17 +579,7 @@ export async function createPoster(
   let cursorY = contentTop;
   let cardsBottom = contentTop;
   if (groupByLevel) {
-    const levelBuckets = new Map<string, CollectionEntry[]>();
-    for (const entry of entries) {
-      const levelKey = entry.level ?? "";
-      const bucket = levelBuckets.get(levelKey);
-      if (bucket) bucket.push(entry);
-      else levelBuckets.set(levelKey, [entry]);
-    }
-    const sortedGroups = [...levelBuckets.entries()].sort(
-      ([a], [b]) => levelRank(b || null) - levelRank(a || null),
-    );
-    for (const [levelKey, groupEntries] of sortedGroups) {
+    for (const [levelKey, groupEntries] of levelGroups(entries)) {
       const groupPalette = paletteFor(groupEntries[0]?.difficultyIndex ?? null);
       groupHeaders.push({
         x: margin,
@@ -757,21 +669,7 @@ export async function createPoster(
         context.arc(width - margin - 72, headerBottom + 20, r, 0, 2 * Math.PI);
         context.stroke();
       }
-      context.translate(margin + 39, headerTop + 44);
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.lineWidth = 3.5;
-      context.strokeStyle = theme.subtitle;
-      context.beginPath();
-      context.arc(0, 0, 18, -.38, 5.35);
-      context.moveTo(-8, 0);
-      context.lineTo(-2, 6);
-      context.lineTo(9, -6);
-      context.stroke();
-      context.fillStyle = theme.strip;
-      context.beginPath();
-      context.arc(15, -11, 3.5, 0, Math.PI * 2);
-      context.fill();
+      checkMark(context, margin + 39, headerTop + 44, 18, theme.subtitle, theme.strip);
       context.restore();
 
       const titleX = margin + 74;

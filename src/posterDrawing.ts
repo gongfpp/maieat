@@ -1,0 +1,97 @@
+export const face = '"Microsoft YaHei UI", "PingFang SC", "Hiragino Sans", sans-serif';
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+function wrapTokens(text: string): string[] {
+  const tokens: string[] = [];
+  const pattern = /[A-Za-z0-9][A-Za-z0-9'’./+-]*[.,!?:;)]?|\s+/g;
+  let lastIndex = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > lastIndex) {
+      for (const { segment } of graphemes.segment(text.slice(lastIndex, index))) {
+        tokens.push(segment);
+      }
+    }
+    tokens.push(match[0]);
+    lastIndex = index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    for (const { segment } of graphemes.segment(text.slice(lastIndex))) {
+      tokens.push(segment);
+    }
+  }
+  return tokens;
+}
+
+export function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
+  if (!text.trim()) return [];
+  const lines: string[] = [];
+  for (const paragraph of text.replace(/\r\n?/g, "\n").split("\n")) {
+    let line = "";
+    for (const token of wrapTokens(paragraph)) {
+      if (line && context.measureText(line + token).width > width) {
+        lines.push(line.trimEnd());
+        const next = token.trimStart();
+        if (next && context.measureText(next).width > width) {
+          line = "";
+          for (const { segment } of graphemes.segment(next)) {
+            if (line && context.measureText(line + segment).width > width) {
+              lines.push(line.trimEnd());
+              line = segment.trimStart();
+            } else line += segment;
+          }
+        } else {
+          line = next;
+        }
+      } else if (!line && context.measureText(token.trimStart()).width > width) {
+        for (const { segment } of graphemes.segment(token.trimStart())) {
+          if (line && context.measureText(line + segment).width > width) {
+            lines.push(line.trimEnd());
+            line = segment.trimStart();
+          } else line += segment;
+        }
+      } else {
+        line += token;
+      }
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
+}
+
+export function rounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, fill: string | CanvasGradient) {
+  context.beginPath();
+  context.roundRect(x, y, w, h, radius);
+  context.fillStyle = fill;
+  context.fill();
+}
+
+export function strokeRounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, stroke: string, lineWidth = 1) {
+  context.beginPath();
+  context.roundRect(x, y, w, h, radius);
+  context.strokeStyle = stroke;
+  context.lineWidth = lineWidth;
+  context.stroke();
+}
+
+export function lines(context: CanvasRenderingContext2D, text: string[], x: number, y: number, step: number) {
+  for (const [index, line] of text.entries()) context.fillText(line, x, y + step * index);
+}
+
+export function loadJacket(url: string, signal: AbortSignal) {
+  return new Promise<HTMLImageElement | undefined>((resolve) => {
+    const image = new Image();
+    const done = (result?: HTMLImageElement) => {
+      window.clearTimeout(timeout);
+      signal.removeEventListener("abort", stop);
+      image.onload = image.onerror = null;
+      if (!result) image.removeAttribute("src");
+      resolve(result);
+    };
+    const stop = () => done();
+    const timeout = window.setTimeout(stop, 3_500);
+    signal.addEventListener("abort", stop, { once: true });
+    image.onload = () => done(image);
+    image.onerror = stop;
+    image.src = url;
+  });
+}
