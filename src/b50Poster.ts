@@ -552,7 +552,14 @@ export async function createB50Poster(
   }
 
   // Native C++ canvas.toBlob runs off the JS main thread and works on all mobile browsers (including iOS <16.4).
-  const blob = await canvasToPngBlob(canvas, signal);
+  let blob: Blob;
+  try {
+    blob = await canvasToPngBlob(canvas, signal);
+  } finally {
+    // Release GPU backing store immediately on iOS Safari to avoid memory spikes across theme/name re-renders.
+    canvas.width = 0;
+    canvas.height = 0;
+  }
   return {
     region,
     columns: cols,

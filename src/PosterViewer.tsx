@@ -13,6 +13,7 @@ function Surface({ image, onError, active, position, full = false }: {
   image: Image; onError: () => void; active: boolean; position: { current: Position }; full?: boolean;
 }) {
   const frame = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
   const [view, setView] = useState(start);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const beforeDetail = useRef<Position | null>(null);
@@ -25,16 +26,20 @@ function Surface({ image, onError, active, position, full = false }: {
 
   // Positions are fractions of the PNG. The embedded and fullscreen frames have different sizes.
   function apply(next: Position) {
-    const el = frame.current!;
+    const el = frame.current;
+    const img = imgRef.current;
+    if (!el || !img || el.clientWidth <= 0) return;
     const readScale = columns >= 4 ? Math.min(width / columnStep, 2.5) : width / columnStep;
-    const scale = next.mode === "read" ? readScale
+    const rawScale = next.mode === "read" ? readScale
       : next.mode === "native" ? width / el.clientWidth : next.scale;
+    const scale = Number.isFinite(rawScale) && rawScale > 0 ? Math.max(1, Math.min(6, rawScale)) : 1;
     const center = next.mode === "read" ? columnCenter(next.column) : next.center;
     const value = { ...next, scale, center };
     el.style.setProperty("--zoom", String(scale));
-    const img = el.querySelector("img")!;
-    el.scrollTo(Math.round(center * img.offsetWidth - el.clientWidth / 2), next.top * img.offsetHeight);
-    value.top = el.scrollTop / Math.max(1, img.offsetHeight);
+    if (img.offsetWidth > 0 && img.offsetHeight > 0) {
+      el.scrollTo(Math.round(center * img.offsetWidth - el.clientWidth / 2), next.top * img.offsetHeight);
+      value.top = el.scrollTop / img.offsetHeight;
+    }
     position.current = value;
     setView(value);
   }
@@ -46,8 +51,9 @@ function Surface({ image, onError, active, position, full = false }: {
   }
 
   function zoom(scale: number, x?: number, y?: number) {
-    const el = frame.current!;
-    const img = el.querySelector("img")!;
+    const el = frame.current;
+    const img = imgRef.current;
+    if (!el || !img || el.clientWidth <= 0 || img.offsetWidth <= 0 || img.offsetHeight <= 0) return;
     const cx = x ?? el.clientWidth / 2;
     const cy = y ?? el.clientHeight / 2;
     const next = Math.max(1, Math.min(6, scale));
@@ -104,6 +110,8 @@ function Surface({ image, onError, active, position, full = false }: {
     if (!active) return;
     const el = frame.current!;
     let timer: number;
+    let pinchRaf = 0;
+    let pendingPinch: { scale: number; x: number; y: number } | null = null;
     let touching = false;
     let pinch: { distance: number; scale: number } | null = null;
     let finger: { x: number; y: number; time: number } | null = null;
@@ -112,14 +120,15 @@ function Surface({ image, onError, active, position, full = false }: {
       if (touching || drag.current || position.current.mode !== "read") return;
       timer = window.setTimeout(() => {
         const pos = position.current;
-        if (pos.mode !== "read" || touching || drag.current) return;
-        const left = columnCenter(pos.column) * el.querySelector("img")!.offsetWidth - el.clientWidth / 2;
+        const img = imgRef.current;
+        if (pos.mode !== "read" || touching || drag.current || !img || !img.offsetWidth) return;
+        const left = columnCenter(pos.column) * img.offsetWidth - el.clientWidth / 2;
         if (Math.abs(left - el.scrollLeft) > 1) el.scrollLeft = Math.round(left);
       }, 120);
     };
     const scroll = () => {
-      const img = el.querySelector("img")!;
-      if (!img.offsetWidth || !img.offsetHeight) return;
+      const img = imgRef.current;
+      if (!img || !img.offsetWidth || !img.offsetHeight) return;
       const center = (el.scrollLeft + el.clientWidth / 2) / img.offsetWidth;
       const column = clamp(Math.round((center - .5) * width / columnStep + (columns - 1) / 2), columns - 1);
       if (column !== position.current.column) setView(prev => ({ ...prev, column }));
@@ -138,13 +147,26 @@ function Surface({ image, onError, active, position, full = false }: {
     function touchMove(event: TouchEvent) {
       if (!pinch?.distance || event.touches.length !== 2) return;
       if (event.cancelable) event.preventDefault();
-      const [a,b] = Array.from(event.touches);
+      const [a, b] = Array.from(event.touches);
       const rect = el.getBoundingClientRect();
-      zoom(pinch.scale * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.distance,
-        (a.clientX + b.clientX) / 2 - rect.left, (a.clientY + b.clientY) / 2 - rect.top);
+      pendingPinch = {
+        scale: pinch.scale * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.distance,
+        x: (a.clientX + b.clientX) / 2 - rect.left,
+        y: (a.clientY + b.clientY) / 2 - rect.top,
+      };
+      if (!pinchRaf) {
+        pinchRaf = requestAnimationFrame(() => {
+          pinchRaf = 0;
+          const next = pendingPinch;
+          pendingPinch = null;
+          if (next) zoom(next.scale, next.x, next.y);
+        });
+      }
     }
     function touchEnd(event: TouchEvent) {
       touching = event.touches.length > 0;
+      if (pinchRaf) { cancelAnimationFrame(pinchRaf); pinchRaf = 0; }
+      pendingPinch = null;
       const point = event.changedTouches[0];
       if (event.type === "touchend" && finger && point && event.timeStamp - finger.time < 300 &&
         Math.hypot(point.clientX - finger.x, point.clientY - finger.y) < 10) {
@@ -165,7 +187,7 @@ function Surface({ image, onError, active, position, full = false }: {
       zoom(position.current.scale + (event.deltaY < 0 ? .35 : -.35), event.clientX - rect.left, event.clientY - rect.top);
     }
     function settleDrag() { drag.current = null; settle(); }
-    el.addEventListener("scroll", scroll);
+    el.addEventListener("scroll", scroll, { passive: true });
     el.addEventListener("lostpointercapture", settleDrag);
     el.addEventListener("touchstart", touchStart, { passive: true });
     el.addEventListener("touchmove", touchMove, { passive: false });
@@ -174,6 +196,7 @@ function Surface({ image, onError, active, position, full = false }: {
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       window.clearTimeout(timer);
+      if (pinchRaf) cancelAnimationFrame(pinchRaf);
       el.removeEventListener("scroll", scroll);
       el.removeEventListener("lostpointercapture", settleDrag);
       el.removeEventListener("touchstart", touchStart);
@@ -217,7 +240,7 @@ function Surface({ image, onError, active, position, full = false }: {
         if (start) event.currentTarget.scrollTo(start.left + start.x - event.clientX, start.top + start.y - event.clientY);
       }}>
       <div className="poster-sheet">
-        <img className="poster-preview" src={image.url} alt={t("推荐清单导出预览")}
+        <img ref={imgRef} className="poster-preview" src={image.url} alt={t("推荐清单导出预览")}
           width={image.width} height={image.height} draggable={false} onError={onError} />
         {!full && cards.slice(0, 12).map((c, i) => <i key={i} aria-hidden="true" style={{
           top: c.y / image.height * 100 + "%", left: c.x / width * 100 + "%",

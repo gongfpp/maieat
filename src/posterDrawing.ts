@@ -1,24 +1,27 @@
 export const face = '"Microsoft YaHei UI", "PingFang SC", "Hiragino Sans", sans-serif';
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const segmenter = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+  : null;
+
+export function splitGraphemes(text: string): string[] {
+  if (!text) return [];
+  if (!segmenter) return Array.from(text);
+  const result: string[] = [];
+  for (const { segment } of segmenter.segment(text)) result.push(segment);
+  return result;
+}
+
 function wrapTokens(text: string): string[] {
   const tokens: string[] = [];
   const pattern = /[A-Za-z0-9][A-Za-z0-9'’./+-]*[.,!?:;)]?|\s+/g;
   let lastIndex = 0;
   for (const match of text.matchAll(pattern)) {
     const index = match.index ?? 0;
-    if (index > lastIndex) {
-      for (const { segment } of graphemes.segment(text.slice(lastIndex, index))) {
-        tokens.push(segment);
-      }
-    }
+    if (index > lastIndex) tokens.push(...splitGraphemes(text.slice(lastIndex, index)));
     tokens.push(match[0]);
     lastIndex = index + match[0].length;
   }
-  if (lastIndex < text.length) {
-    for (const { segment } of graphemes.segment(text.slice(lastIndex))) {
-      tokens.push(segment);
-    }
-  }
+  if (lastIndex < text.length) tokens.push(...splitGraphemes(text.slice(lastIndex)));
   return tokens;
 }
 
@@ -33,7 +36,7 @@ export function wrap(context: CanvasRenderingContext2D, text: string, width: num
         const next = token.trimStart();
         if (next && context.measureText(next).width > width) {
           line = "";
-          for (const { segment } of graphemes.segment(next)) {
+          for (const segment of splitGraphemes(next)) {
             if (line && context.measureText(line + segment).width > width) {
               lines.push(line.trimEnd());
               line = segment.trimStart();
@@ -43,7 +46,7 @@ export function wrap(context: CanvasRenderingContext2D, text: string, width: num
           line = next;
         }
       } else if (!line && context.measureText(token.trimStart()).width > width) {
-        for (const { segment } of graphemes.segment(token.trimStart())) {
+        for (const segment of splitGraphemes(token.trimStart())) {
           if (line && context.measureText(line + segment).width > width) {
             lines.push(line.trimEnd());
             line = segment.trimStart();

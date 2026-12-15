@@ -45,13 +45,18 @@ export async function encodePng(
     const ctx = full.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("无法创建画布。");
     const bandHeight = 256;
-    for (let top = 0; top < height; top += bandHeight) {
-      signal.throwIfAborted();
-      const count = Math.min(height - top, bandHeight);
-      const imageData = await paint(top, count);
-      ctx.putImageData(imageData, 0, top);
+    try {
+      for (let top = 0; top < height; top += bandHeight) {
+        signal.throwIfAborted();
+        const count = Math.min(height - top, bandHeight);
+        const imageData = await paint(top, count);
+        ctx.putImageData(imageData, 0, top);
+      }
+      return await canvasToPngBlob(full, signal);
+    } finally {
+      full.width = 0;
+      full.height = 0;
     }
-    return canvasToPngBlob(full, signal);
   }
 
   const header = new Uint8Array(13);

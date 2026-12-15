@@ -1,6 +1,6 @@
 import { loadJackets } from "./jackets";
 import { chartStyle } from "./chartTheme";
-import { Component, Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, lazy, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { trackEvent } from "./analytics";
 import { computeB50, computeRatingGain, findNearMissCharts } from "./b50";
@@ -136,13 +136,13 @@ function initialFilters(): typeof emptyFilters {
   };
 }
 
-function ChartCard({ entry, checked, isB15, score, ratingGain, onToggle }: {
+const ChartCard = memo(function ChartCard({ entry, checked, isB15, score, ratingGain, onToggle }: {
   entry: ChartEntry;
   checked: boolean;
   isB15: boolean;
   score?: ScoreSnapshot;
   ratingGain: number;
-  onToggle: () => void;
+  onToggle: (entry: ChartEntry) => void;
 }) {
   const title = displayTitle(entry.title);
   const rating = score ? chartRating(entry.constant, score.achievement, score.fc) : null;
@@ -150,10 +150,10 @@ function ChartCard({ entry, checked, isB15, score, ratingGain, onToggle }: {
   return (
     <article className="chart-card" style={chartStyle(entry.difficultyIndex)} data-difficulty={entry.difficultyIndex ?? "party"} data-selected={checked}
       onClick={(event) => {
-        if (event.target instanceof Element && !event.target.closest("label, input, button, a")) onToggle();
+        if (event.target instanceof Element && !event.target.closest("label, input, button, a")) onToggle(entry);
       }}>
       <label className="chart-select">
-        <input type="checkbox" checked={checked} onChange={onToggle}
+        <input type="checkbox" checked={checked} onChange={() => onToggle(entry)}
           aria-label={t("选择 {title} · {difficulty} · {type}", {
             title, difficulty: entry.difficulty, type: t(types[entry.type]),
           })} />
@@ -187,7 +187,7 @@ function ChartCard({ entry, checked, isB15, score, ratingGain, onToggle }: {
       </div>
     </article>
   );
-}
+});
 
 export function App() {
   const [region, setRegion] = useState<Region>(initialRegion);
@@ -535,6 +535,9 @@ export function App() {
     }
     setCollection((current) => toggleChart(current, entry, true));
   }
+  const toggleChartRef = useRef(handleToggleChart);
+  toggleChartRef.current = handleToggleChart;
+  const stableToggleChart = useCallback((entry: ChartEntry) => toggleChartRef.current(entry), []);
 
   function undoLastCatalogRemove() {
     const last = removedStack[removedStack.length - 1];
@@ -896,7 +899,7 @@ export function App() {
                     const score = collection.scores[entry.key];
                     const ratingGain = hasB50Scores ? computeRatingGain(entry, score, b50Summary, isB15) : 0;
                     return <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} isB15={isB15} score={score} ratingGain={ratingGain}
-                      onToggle={() => handleToggleChart(entry)} />;
+                      onToggle={stableToggleChart} />;
                   })}
                 </div>
               ) : (

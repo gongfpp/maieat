@@ -57,6 +57,7 @@ interface Drag {
   clientX: number;
   clientY: number;
   raf: number;
+  moveRaf: number;
   target: string | null;
 }
 
@@ -231,7 +232,7 @@ export function CollectionDrawer({
     if (!event.isPrimary || event.button !== 0 || !card || !list.current) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointer: event.pointerId, key, card, startY: event.clientY, startScroll: list.current.scrollTop, clientX: event.clientX, clientY: event.clientY, raf: 0, target: null };
+    drag.current = { pointer: event.pointerId, key, card, startY: event.clientY, startScroll: list.current.scrollTop, clientX: event.clientX, clientY: event.clientY, raf: 0, moveRaf: 0, target: null };
   }
 
   function updateDrag(event: PointerEvent<HTMLSpanElement>) {
@@ -242,7 +243,12 @@ export function CollectionDrawer({
     active.clientY = event.clientY;
     const distance = event.clientY - active.startY;
     if (Math.abs(distance) < 4 && !active.card.style.getPropertyValue("--drag-y")) return;
-    syncDragPosition(active, scroller);
+    if (!active.moveRaf) {
+      active.moveRaf = requestAnimationFrame(() => {
+        active.moveRaf = 0;
+        if (drag.current === active && list.current) syncDragPosition(active, list.current);
+      });
+    }
     if (!active.raf) active.raf = requestAnimationFrame(tickEdgeScroll);
   }
 
@@ -250,6 +256,7 @@ export function CollectionDrawer({
     const active = drag.current;
     if (!active || active.pointer !== event.pointerId) return;
     if (active.raf) cancelAnimationFrame(active.raf);
+    if (active.moveRaf) cancelAnimationFrame(active.moveRaf);
     if (drop && active.target) move(active.key, active.target);
     active.card.style.removeProperty("--drag-y");
     drag.current = null;

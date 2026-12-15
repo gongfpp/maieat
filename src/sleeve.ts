@@ -6,7 +6,7 @@ import { t } from "./i18n";
 import { jacketUrl } from "./jackets";
 import { encodePng } from "./png";
 import type { PosterImage } from "./poster";
-import { face, lines, loadJacket, rounded, strokeRounded, wrap } from "./posterDrawing";
+import { face, lines, loadJacket, rounded, splitGraphemes, strokeRounded, wrap } from "./posterDrawing";
 import { achievementRank, chartRating, fcLabel, targetRatings } from "./rating";
 import { checkMark, vinyl } from "./record";
 import { posterDomain, siteName } from "./site";
@@ -73,8 +73,8 @@ function cover(ctx: Brush, size: number, x: number, y: number, entry: Collection
     star(ctx, 83, 16, 6, theme.wash);
     ctx.font = `900 42px ${face}`;
     ctx.fillStyle = theme.ink;
-    const first = new Intl.Segmenter().segment(displayTitle(entry.title).trim()).containing(0);
-    ctx.fillText(first?.segment ?? "♪", 7, 49, 48);
+    const first = splitGraphemes(displayTitle(entry.title).trim())[0];
+    ctx.fillText(first ?? "♪", 7, 49, 48);
   }
   ctx.restore();
   strokeRounded(ctx, x, y, size, size, 6, "#ffffff66");
