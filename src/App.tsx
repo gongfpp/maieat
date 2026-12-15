@@ -1,3 +1,5 @@
+import { loadJackets } from "./jackets";
+import { chartStyle } from "./chartTheme";
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { trackEvent } from "./analytics";
@@ -140,7 +142,7 @@ function ChartCard({ entry, checked, score, onToggle }: {
   const title = displayTitle(entry.title);
   const rating = score ? chartRating(entry.constant, score.achievement) : null;
   return (
-    <article className="chart-card" data-difficulty={entry.difficultyIndex ?? "party"} data-selected={checked}
+    <article className="chart-card" style={chartStyle(entry.difficultyIndex)} data-difficulty={entry.difficultyIndex ?? "party"} data-selected={checked}
       onClick={(event) => {
         if (event.target instanceof Element && !event.target.closest("label, input, button, a")) onToggle();
       }}>
@@ -197,6 +199,8 @@ export function App() {
     setLazyDrawer(() => createLazyDrawer());
     setDrawerRetryKey((value) => value + 1);
   }
+  const [moreLevels, setMoreLevels] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -230,6 +234,7 @@ export function App() {
   useEffect(() => {
     if (catalog) return;
     const controller = new AbortController();
+    void loadJackets(region);
     loadCatalog(region, controller.signal)
       .then((result) => setCatalogs((loaded) => ({ ...loaded, [region]: result })))
       .catch(() => { if (!controller.signal.aborted) setFailedRegion(region); });
@@ -351,6 +356,8 @@ export function App() {
     trackEvent("region_switch", { region: value });
     window.scrollTo({ top: 0 });
     setRegion(value);
+    setUncertain(false);
+    setMoreLevels(false);
     setExpanded(false);
     setFailedRegion(undefined);
     setFilters({ ...emptyFilters, query: filters.query });
@@ -529,6 +536,15 @@ export function App() {
   const extraCount = Number(!!filters.version) + Number(!!filters.type) + Number(filters.includeInactive);
   const quickLevels = ["12", "12+", "13", "13+", "14", "14+", "15"];
 
+  const levelButtons = (levels: string[]) => levels.map(level => {
+    const selected = filters.levels.includes(level);
+    return <button key={level} type="button" className="level-button" aria-pressed={selected}
+      data-quick={quickLevels.includes(level) || selected}
+      onClick={() => updateFilters({ levels: selected ? filters.levels.filter(v => v !== level) : [...filters.levels, level] })}>
+      {level}
+    </button>;
+  });
+
   if (cloud.sessionChanged) return (
     <main className="notice">
       <p role="alert">{t("登录状态已改变，请刷新页面后再同步。")}</p>
@@ -620,14 +636,14 @@ export function App() {
           </div>
         </aside>
         <main className="content">
-          <div className={`page-heading catalog-hero${defaultView ? "" : " condensed"}`} data-returning={returning || undefined}>
+          <div className={`page-heading catalog-hero${defaultView ? "" : " condensed"}`} data-returning={returning && defaultView || undefined}>
             <div className="hero-copy">
               <span className="region-label"><Icon name="note" size={14}/>{t("{region}曲库", { region: t(regions[region]) })}</span>
               {/* SEO: 与 index.html 静态首屏 <h1>（copy.heading）保持一致，避免水合后主标题被截断 */}
               <h1>{defaultView ? copy.heading : heading}</h1>
               {defaultView && !returning && <p className="hero-hint">{t("选谱、写推荐理由，一键生成推荐图。")}</p>}
             </div>
-            {defaultView && <ExamplePosterDialog region={region} catalog={entries} open={exampleOpen}
+            {defaultView && <ExamplePosterDialog compact={returning} region={region} catalog={entries} open={exampleOpen}
               onClose={() => setExampleOpen(false)} onOpen={() => {
                 setExampleOpen(true);
                 trackEvent("example_poster_open", { region });
@@ -683,16 +699,21 @@ export function App() {
                 </div>
                 <div className="levels">
                   <span>{t("等级")}</span>
-                  <div className="level-options" aria-label={t("等级多选")}>
-                    {metadata.levels.map((level) => {
-                      const selected = filters.levels.includes(level);
-                      return (
-                        <button key={level} type="button" className="level-button" data-quick={quickLevels.includes(level) || selected} aria-pressed={selected}
-                          onClick={() => updateFilters({
-                            levels: selected ? filters.levels.filter((value) => value !== level) : [...filters.levels, level],
-                          })}>{level}</button>
-                      );
-                    })}
+                  <div className="level-options" role="group" aria-label={t("等级多选")} data-more={moreLevels}>
+                    {levelButtons(metadata.levels.filter(level => quickLevels.includes(level)))}
+                    <button type="button" className="level-disclosure more-levels" aria-expanded={moreLevels}
+                      onClick={() => setMoreLevels(!moreLevels)}>{t("更多等级")}<Icon name="down" size={13}/></button>
+                    {metadata.levels.some(level => level.includes("?")) &&
+                      <button type="button" className="level-disclosure uncertain-levels" aria-expanded={uncertain}
+                        onClick={() => setUncertain(!uncertain)}>{t("暂定等级")}<Icon name="down" size={13}/></button>}
+                    <button type="button" className="level-clear" disabled={!filters.levels.length}
+                      onClick={() => updateFilters({ levels: [], song: filters.song })}>{t("清空等级")}</button>
+                    <div className="other-levels">
+                      {levelButtons(metadata.levels.filter(level => !quickLevels.includes(level) && !level.includes("?")))}
+                    </div>
+                    <div className="estimate-levels" data-open={uncertain}>
+                      {levelButtons(metadata.levels.filter(level => level.includes("?")))}
+                    </div>
                   </div>
                 </div>
                 <div className="filter-bottom">
@@ -705,7 +726,7 @@ export function App() {
                     <Icon name="upload" size={14}/>{t("导入成绩，解锁排序")}
                   </button>}
                   {canReset ? (
-                    <button type="button" className="text-button" onClick={() => {
+                    <button type="button" className="text-button clear-filters" onClick={() => {
                       updateFilters(emptyFilters);
                       selectGenre(allGenres);
                     }}>{t("清空筛选")}</button>
@@ -720,7 +741,7 @@ export function App() {
               {activeFilterChips.length > 0 && (
                 <div className="active-filters" aria-label={t("已生效筛选")}>
                   {activeFilterChips.map((chip) => (
-                    <button key={chip.id} type="button" className="active-filter-chip" onClick={chip.clear}>
+                    <button key={chip.id} type="button" className="active-filter-chip" data-level={chip.id.startsWith("level-")} onClick={chip.clear}>
                       <span>{chip.label}</span>
                       <span aria-hidden="true">×</span>
                     </button>
@@ -897,7 +918,7 @@ export function App() {
             </div>
           ) : (
             <div className="collection-preview" aria-hidden="true">
-              {collection.entries.slice(0, 3).map((entry) => (
+              {collection.entries.slice(-3).map((entry) => (
                 <span key={entry.key} className="preview-pill" title={displayTitle(entry.title)}>
                   <Jacket entry={entry} />
                   <span>{displayTitle(entry.title)} · {entry.difficulty}</span>

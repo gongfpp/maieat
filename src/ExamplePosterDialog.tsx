@@ -68,9 +68,10 @@ function buildSampleEntries(region: Region, catalog: ChartEntry[]): CollectionEn
   ));
 }
 
-export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: {
+export function ExamplePosterDialog({ region, catalog, compact, open, onOpen, onClose }: {
   region: Region;
   catalog: ChartEntry[];
+  compact: boolean;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
@@ -100,7 +101,7 @@ export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: 
     query.addEventListener("change", change);
     return () => query.removeEventListener("change", change);
   }, []);
-  const renderPreview = wide || open;
+  const renderPreview = (wide && !compact) || open;
   useEffect(() => {
     if (!renderPreview || !sampleEntries.length) return;
     const controller = new AbortController();
@@ -130,11 +131,11 @@ export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: 
     <>
     <button type="button" className="example-trigger" disabled={!catalog.length} onClick={onOpen}>
       <span className="example-label"><Icon name="photo" size={15}/>{t("看成品示例")}<Icon name="arrow" size={14}/></span>
-      <span className="cover-art" aria-hidden="true">
+      {!compact && <span className="cover-art" aria-hidden="true">
         <span className="record" />
         {sampleEntries.slice(0, 2).map(entry => <Jacket entry={entry} key={entry.key} />)}
         {wide && preview && <img className="sample-print" src={preview.url} alt="" />}
-      </span>
+      </span>}
     </button>
     {open && <dialog
       ref={dialog}

@@ -62,6 +62,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
   const [notice, setNotice] = useState("");
   const [includeScores, setIncludeScores] = useOption("scores", true);
   const [groupByLevel, setGroupByLevel] = useOption("group", false);
+  const [downloaded, setDownloaded] = useState(false);
   const [copied, setCopied] = useState(false);
   const urls = useRef(new Map<Region, string>());
   const defaultTitle = accountName
@@ -76,6 +77,14 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
   const preview = region && previews[region];
   const poster = preview?.request === request && debouncedTitle === effectiveTitle ? preview : undefined;
 
+  useEffect(() => {
+    if (!downloaded) return;
+    const timer = window.setTimeout(() => setDownloaded(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [downloaded]);
+  useEffect(() => {
+    setDownloaded(false);
+  }, [poster]);
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 1500);
@@ -235,19 +244,20 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores }: {
         </p>
       )}
       <div className="task-actions export-actions">
-        <button type="button" className="button primary" disabled={!poster || busy}
+        <button type="button" className="button primary" data-downloaded={downloaded} disabled={!poster || busy}
           onClick={() => {
             if (!poster) return;
             downloadFile(poster.file, poster.file.name);
+            setDownloaded(true);
             trackEvent("poster_download", { region: poster.region, count: groups.find((g) => g.region === poster.region)?.entries.length ?? 0, group_by_level: groupByLevel, include_scores: includeScores });
-          }}><Icon name="download"/>{t("下载图片")}</button>
+          }}><Icon name={downloaded ? "check" : "download"}/><span aria-live="polite">{downloaded ? t("已开始下载") : t("下载图片")}</span></button>
         <button type="button" className="button" disabled={!poster || busy} onClick={() => void copyImage()}><Icon name={copied ? "check" : "copy"}/>{copied ? t("已复制") : t("复制图片")}</button>
         <button type="button" className="button" disabled={!poster || busy} onClick={() => void share()}><Icon name="share"/>{t("分享图片")}</button>
       </div>
       {(!poster || notice) && <p role="status">{notice || (region && failed.includes(region) ? t("图片生成失败，请返回清单后重试。") : t("正在生成推荐图…"))}</p>}
       {preview && (previewHidden
         ? <p role="status">{t("这张长图可下载后查看原图。")}</p>
-        : <PosterViewer key={region} image={preview} pending={!poster} onError={() => setPreviewHidden(true)} />)}
+        : <PosterViewer key={preview.url} image={preview} pending={!poster} onError={() => setPreviewHidden(true)} />)}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { chartStyle } from "./chartTheme";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { displayTitle, regions, types } from "./catalog";
@@ -345,7 +346,7 @@ export function CollectionDrawer({
                 className="collection-entry"
                 key={entry.key}
                 data-entry-key={entry.key}
-                data-difficulty={entry.difficultyIndex ?? "party"}
+                style={chartStyle(entry.difficultyIndex)} data-difficulty={entry.difficultyIndex ?? "party"}
                 data-dragging={dragged === entry.key}
                 data-editing={editing}
                 data-drop-target={target === entry.key}
@@ -361,7 +362,12 @@ export function CollectionDrawer({
                     <Jacket entry={entry} />
                     <span className="entry-song">
                       <strong>{title}</strong>
-                      <small>{t(regions[entry.region])} · {t(types[entry.type])} · {entry.difficulty} · Lv. {entry.level ?? "—"}</small>
+                      <span className="chart-meta">
+                        <span className="difficulty">{entry.difficulty} · Lv. {entry.level ?? "—"}</span>
+                        <span className={entry.type}>{t(types[entry.type])}</span>
+                        <span>{t(regions[entry.region])}</span>
+                        <span className="constant" title={t("谱面定数")}>{entry.constant?.toFixed(1) ?? "—"}</span>
+                      </span>
                       {scores[entry.key] && <small className="imported-score">{t("个人达成率")} {scores[entry.key].achievement.toFixed(4)}%</small>}
                       {!editing && entry.comment && <span className="note-snippet">{entry.comment}</span>}
                       {!editing && !!entry.tags.length && <span className="entry-tags">{entry.tags.map(tag =>

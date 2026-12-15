@@ -477,3 +477,79 @@ test("language switch preserves utage type and page number, and EN uses singular
   await button(p, "Edit list");
   await p.locator(".drawer-header p").filter({ hasText: /^1 chart$/ }).waitFor();
 });
+
+test("returning mobile players get four cards and can still open the sample in each language", async t => {
+  const ctx = await setup(t);
+  await ctx.addInitScript(() => localStorage.setItem("maieat.picked", "1"));
+  for (const path of ["", "en/", "ja/"]) {
+    const p = await ctx.newPage();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(origin + "/" + path);
+    await p.locator(".chart-card input").first().waitFor();
+    const fourth = await p.locator(".chart-card").nth(3).boundingBox();
+    assert.ok(fourth.y + fourth.height <= (await p.locator(".collection-bar").boundingBox()).y, path);
+    assert.ok(await p.locator(".chart-card .jacket img").first().evaluate(img => img.src.includes("/assets/jackets/")));
+    await p.locator(".example-trigger").click();
+    await p.locator(".example-dialog .poster-preview").waitFor();
+    await p.close();
+  }
+});
+
+test("desktop level disclosures preserve active options and clear only the levels", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await p.locator(".difficulty-select").selectOption("MASTER");
+  const first = p.locator(".chart-card").first();
+  const top = (await first.boundingBox()).y;
+  await button(p, "13+");
+  assert.equal((await first.boundingBox()).y, top);
+  await button(p, "更多等级");
+  await button(p, "10");
+  await button(p, "更多等级");
+  await button(p, "暂定等级");
+  const estimated = p.locator(".estimate-levels button").first();
+  await estimated.click();
+  await button(p, "暂定等级");
+  assert.ok(await estimated.isVisible());
+  assert.equal(await p.locator(".level-button[aria-pressed=true]").count(), 3);
+  await button(p, "清空等级");
+  assert.equal(await p.locator(".level-button[aria-pressed=true]").count(), 0);
+  assert.equal(await p.locator(".difficulty-select").inputValue(), "MASTER");
+  assert.equal(await estimated.isVisible(), false);
+});
+
+test("poster columns snap and preserve the reading position across fullscreen and double click", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await p.setViewportSize({ width: 390, height: 844 });
+  for (let i = 0; i < 20; i++) await pick(p, i);
+  await button(p, "生成推荐图");
+  await button(p, "阅读");
+  const frame = p.locator(".viewer > .zoom-frame");
+  const pos = el => [el.scrollLeft, el.scrollTop / el.scrollHeight, el.clientWidth];
+  const [left,, width] = await frame.evaluate(pos);
+  await frame.evaluate(el => el.scrollTo(.76 * el.clientWidth, 245));
+  await p.waitForFunction(target => Math.abs(document.querySelector(".viewer > .zoom-frame").scrollLeft - target) < 2, left + width);
+  const [, top] = await frame.evaluate(pos);
+  assert.ok(top > 0);
+  await button(p, "全屏");
+  const full = p.locator(".full-preview[open]");
+  await full.getByText("第 2 列，共 2 列").waitFor();
+  assert.ok(Math.abs((await full.locator(".zoom-frame").evaluate(pos))[1] - top) < .01);
+  await button(full, "上一列");
+  await p.keyboard.press("Escape");
+  await full.waitFor({ state: "hidden" });
+  await p.locator(".viewer > .zoom-controls").getByText("第 1 列，共 2 列").waitFor();
+  const restored = await frame.evaluate(pos);
+  assert.ok(Math.abs(restored[0] - left) < 2);
+  assert.ok(Math.abs(restored[1] - top) < .01);
+  await frame.dblclick({ position: { x: 85, y: 115 } });
+  assert.equal(await frame.getAttribute("data-mode"), "free");
+  await frame.dblclick({ position: { x: 85, y: 115 } });
+  assert.equal(await frame.getAttribute("data-mode"), "read");
+  assert.ok(Math.abs((await frame.evaluate(pos))[1] - top) < .01);
+  const download = p.waitForEvent("download");
+  await button(p.locator(".export-actions"), "下载图片");
+  assert.equal((await download).suggestedFilename(), "maieat-cn.png");
+  await p.getByText("已开始下载", { exact: true }).waitFor();
+});

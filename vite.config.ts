@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { defineConfig, loadEnv } from "vite";
 import { homeCopy } from "./src/home-copy";
@@ -87,7 +88,19 @@ function replaceMeta(html: string, field: string, value: string) {
   return html.replace(pattern, `$1${escapeHtml(value)}$2`);
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
+  // A single ID → content hash table avoids thousands of eager JS asset imports.
+  const jackets = new Map<string, string>();
+  const jacketIndex = Object.fromEntries(["cn", "jp"].map(region => {
+    const dir = join("src", "jacket-assets", region);
+    const files = readdirSync(dir).filter(name => name.endsWith(".webp")).sort();
+    return [region, Object.fromEntries(files.map(name => {
+      const path = join(dir, name);
+      const hash = createHash("sha256").update(readFileSync(path)).digest("base64url").slice(0, 16);
+      jackets.set(hash, path);
+      return [name.slice(0, -5), hash];
+    }))];
+  }));
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const url = new URL(env.VITE_PUBLIC_SITE_URL || "https://maieat.gongfpp.com");
   if (url.protocol !== "https:") throw new Error("VITE_PUBLIC_SITE_URL must use HTTPS");
@@ -140,9 +153,16 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    define: { __CN_JACKETS__: JSON.stringify(jacketIndex.cn), __JP_JACKETS__: JSON.stringify(jacketIndex.jp) },
     server: { proxy: { "/api": { target: "http://127.0.0.1:8787" } } },
     plugins: [{
       name: "maieat-site-address",
+      buildStart() {
+        if (command !== "build") return;
+        for (const [hash, path] of jackets) {
+          this.emitFile({ type: "asset", fileName: `assets/jackets/${hash}.webp`, source: readFileSync(path) });
+        }
+      },
       transformIndexHtml(html) {
         return {
           html: html.replaceAll("{{HOME_HEADING}}", escapeHtml(zh.heading))

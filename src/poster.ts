@@ -1,8 +1,9 @@
+import { difficultyColors } from "./chartTheme";
 import { displayTitle, levelRank, regions, types } from "./catalog";
 import type { Region } from "./catalog";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { t } from "./i18n";
-import { jacketUrl } from "./jackets";
+import { jacketUrl, loadJackets } from "./jackets";
 import { encodePng } from "./png";
 import { achievementRank, chartRating, targetRatings } from "./rating";
 import { posterDomain, siteName } from "./site";
@@ -30,8 +31,8 @@ const summaryPillFont = `700 13px ${face}`;
 
 const themes = {
   cn: {
-    pageStops: ["#0f1a20", "#192534", "#211a31"] as const,
-    headerStops: ["#16272e", "#1f3b41", "#2c2745"] as const,
+    pageStops: ["#071f20", "#0b2c2c", "#111e2b"] as const,
+    headerStops: ["#103f37", "#135949", "#247562"] as const,
     headerBorder: "#3c5f68",
     strip: "#ffdb73",
     subtitle: "#9ee3d0",
@@ -48,7 +49,7 @@ const themes = {
   },
   jp: {
     pageStops: ["#141226", "#1e1b38", "#241936"] as const,
-    headerStops: ["#1c1933", "#27224a", "#332047"] as const,
+    headerStops: ["#24204b", "#373364", "#405070"] as const,
     headerBorder: "#53487a",
     strip: "#f4b9ff",
     subtitle: "#d3c2ff",
@@ -75,59 +76,12 @@ interface DifficultyPalette {
   pillInk: string;
 }
 
-const difficultyPalettes: Record<string, DifficultyPalette> = {
-  "0": {
-    badge: "#22944c",
-    neon: "#4ade80",
-    border: "rgba(74, 222, 128, 0.44)",
-    pillBg: "rgba(74, 222, 128, 0.20)",
-    pillBorder: "rgba(74, 222, 128, 0.48)",
-    pillInk: "#dcfce7",
-  },
-  "1": {
-    badge: "#c97814",
-    neon: "#fbbf24",
-    border: "rgba(251, 191, 36, 0.44)",
-    pillBg: "rgba(251, 191, 36, 0.20)",
-    pillBorder: "rgba(251, 191, 36, 0.48)",
-    pillInk: "#fef3c7",
-  },
-  "2": {
-    badge: "#d94563",
-    neon: "#ff6b8b",
-    border: "rgba(255, 107, 139, 0.44)",
-    pillBg: "rgba(255, 107, 139, 0.20)",
-    pillBorder: "rgba(255, 107, 139, 0.48)",
-    pillInk: "#ffe4ea",
-  },
-  "3": {
-    badge: "#7e44c7",
-    neon: "#b47cff",
-    border: "rgba(180, 124, 255, 0.44)",
-    pillBg: "rgba(180, 124, 255, 0.20)",
-    pillBorder: "rgba(180, 124, 255, 0.48)",
-    pillInk: "#f4ebff",
-  },
-  "4": {
-    badge: "#935cd6",
-    neon: "#d8b4fe",
-    border: "rgba(216, 180, 254, 0.46)",
-    pillBg: "rgba(216, 180, 254, 0.20)",
-    pillBorder: "rgba(216, 180, 254, 0.50)",
-    pillInk: "#faf5ff",
-  },
-  party: {
-    badge: "#2d6fb8",
-    neon: "#60a5fa",
-    border: "rgba(96, 165, 250, 0.44)",
-    pillBg: "rgba(96, 165, 250, 0.20)",
-    pillBorder: "rgba(96, 165, 250, 0.48)",
-    pillInk: "#e0f2fe",
-  },
-};
-
-function paletteFor(difficultyIndex: number | null): DifficultyPalette {
-  return difficultyPalettes[String(difficultyIndex ?? "party")] ?? difficultyPalettes.party;
+function paletteFor(index: number | null): DifficultyPalette {
+  const { stripe, ink } = difficultyColors(index);
+  return {
+    badge: ink, neon: stripe, border: stripe + "70",
+    pillBg: stripe + "30", pillBorder: stripe + "70", pillInk: "#f4faf9",
+  };
 }
 
 interface Label { text: string; left: number; top: number }
@@ -188,6 +142,9 @@ export interface PosterOptions {
 export interface PosterImage {
   region: Region;
   file: File;
+  columns: number;
+  columnStep: number;
+  cards: Array<{ x: number; y: number; width: number; height: number }>;
   width: number;
   height: number;
 }
@@ -461,8 +418,7 @@ function paintCard(
   context.fillStyle = overlay;
   context.fillRect(x, y, width, height);
 
-  context.fillStyle = palette.neon;
-  context.fillRect(x, y, 5, height);
+  rounded(context, x, y + height * .14, 5, height * .72, 2.5, palette.neon);
   context.restore();
 
   strokeRounded(context, x, y, width, height, 13, palette.border, 1.25);
@@ -471,7 +427,7 @@ function paintCard(
   rounded(context, x + insetLeft + 4, y + insetTop + 4, 26, 19, 5, "rgba(12, 23, 28, 0.84)");
   strokeRounded(context, x + insetLeft + 4, y + insetTop + 4, 26, 19, 5, "rgba(255, 219, 115, 0.42)", 1);
   context.font = indexFont;
-  context.fillStyle = "#ffdb73";
+  context.fillStyle = "#baf0e3";
   context.textAlign = "center";
   context.fillText(card.trackNumber, x + insetLeft + 17, y + insetTop + 17);
   context.textAlign = "left";
@@ -539,7 +495,7 @@ function paintCard(
     }
     if (card.labels.length) {
       context.font = tagFont;
-      context.fillStyle = "#ffdb73";
+      context.fillStyle = "#a4f2d7";
       for (const label of card.labels) {
         context.fillText(label.text, x + insetLeft + 14 + label.left, cursorY + 13 + label.top);
       }
@@ -651,7 +607,7 @@ export async function createPoster(
   signal: AbortSignal,
   options?: string | PosterOptions,
 ): Promise<PosterImage> {
-  await document.fonts.ready;
+  await Promise.all([document.fonts.ready, loadJackets(region)]);
   signal.throwIfAborted();
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
@@ -671,7 +627,7 @@ export async function createPoster(
 
   const headerPills = buildHeaderPills(context, theme, entries, scores);
   const pillsTotalWidth = headerPills.reduce((sum, pill) => sum + pill.width, 0) + Math.max(0, headerPills.length - 1) * 8;
-  const stackHeaderPills = headerPills.length > 0 && (columns === 1 || innerWidth - 58 - pillsTotalWidth - 20 < 280);
+  const stackHeaderPills = headerPills.length > 0 && (columns === 1 || innerWidth - 92 - pillsTotalWidth - 20 < 280);
   const headerBoxHeight = stackHeaderPills ? 124 : 90;
   const headerTop = margin;
   const headerBottom = headerTop + headerBoxHeight;
@@ -789,12 +745,39 @@ export async function createPoster(
       rounded(context, margin, headerTop, innerWidth, headerBoxHeight, 14, headerGradient);
       strokeRounded(context, margin, headerTop, innerWidth, headerBoxHeight, 14, theme.headerBorder, 1.25);
 
-      rounded(context, margin + 18, headerTop + 19, 5, 50, 3, theme.strip);
+      // Reuse the catalog's record grooves and checked circle on the exported print.
+      context.save();
+      context.beginPath();
+      context.roundRect(margin, headerTop, innerWidth, headerBoxHeight, 14);
+      context.clip();
+      context.lineWidth = 1.5;
+      context.strokeStyle = "#ffffff22";
+      for (let r = 44; r < 242; r += 14) {
+        context.beginPath();
+        context.arc(width - margin - 72, headerBottom + 20, r, 0, 2 * Math.PI);
+        context.stroke();
+      }
+      context.translate(margin + 39, headerTop + 44);
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.lineWidth = 3.5;
+      context.strokeStyle = theme.subtitle;
+      context.beginPath();
+      context.arc(0, 0, 18, -.38, 5.35);
+      context.moveTo(-8, 0);
+      context.lineTo(-2, 6);
+      context.lineTo(9, -6);
+      context.stroke();
+      context.fillStyle = theme.strip;
+      context.beginPath();
+      context.arc(15, -11, 3.5, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
 
-      const titleX = margin + 36;
+      const titleX = margin + 74;
       const maxTitleWidth = stackHeaderPills
-        ? innerWidth - 54
-        : innerWidth - 54 - (pillsTotalWidth > 0 ? pillsTotalWidth + 20 : 0);
+        ? innerWidth - 92
+        : innerWidth - 92 - (pillsTotalWidth > 0 ? pillsTotalWidth + 20 : 0);
       let headingSize = 27;
       context.font = `800 ${headingSize}px ${face}`;
       while (headingSize > 18 && context.measureText(heading).width > maxTitleWidth) {
@@ -811,7 +794,7 @@ export async function createPoster(
       context.fillText(`${t(regions[region])} · ${countText} · ${posterDomain}`, titleX, headerTop + 68, maxTitleWidth);
 
       if (headerPills.length > 0) {
-        let pillX = stackHeaderPills ? titleX : width - margin - 16 - pillsTotalWidth;
+        let pillX = stackHeaderPills ? margin + 22 : width - margin - 16 - pillsTotalWidth;
         const pillY = stackHeaderPills ? headerTop + 82 : headerTop + 31;
         context.font = summaryPillFont;
         for (const pill of headerPills) {
@@ -858,5 +841,7 @@ export async function createPoster(
     return context.getImageData(0, 0, width, bandHeight);
   }, signal);
 
-  return { region, file: new File([file], `${siteName}-${region}.png`, { type: file.type }), width, height };
+  return { region, columns, columnStep: baseCardWidth + gap,
+    cards: placedCards.map(({ x, y, card }) => ({ x, y, width: card.width, height: card.height })),
+    file: new File([file], `${siteName}-${region}.png`, { type: file.type }), width, height };
 }

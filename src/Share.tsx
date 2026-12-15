@@ -1,3 +1,4 @@
+import { chartStyle } from "./chartTheme";
 import { useEffect, useState } from "react";
 import { trackEvent } from "./analytics";
 import { displayTitle, regions, types } from "./catalog";
@@ -118,13 +119,14 @@ export function SharePage({ token }: { token: string }) {
           <p className="share-meta">{t("{count} 张谱面", { count: result.entries.length })} · {dateFormat.format(new Date(result.createdAt))}</p>
           <div className="shared-grid">
             {result.entries.map((entry, index) => (
-              <article className="collection-entry shared-card" key={entry.key} data-difficulty={entry.difficultyIndex ?? "party"}>
+              <article className="collection-entry shared-card" key={entry.key} style={chartStyle(entry.difficultyIndex)} data-difficulty={entry.difficultyIndex ?? "party"}>
                 <div className="entry-heading">
                   <span className="track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                   <Jacket entry={entry} />
                   <div className="entry-song">
                     <h2>{displayTitle(entry.title)}</h2>
-                    <p>{t(regions[entry.region])} · {t(types[entry.type])} · {entry.difficulty}</p>
+                    <div className="chart-meta"><span className="difficulty">{entry.difficulty}</span>
+                      <span className={entry.type}>{t(types[entry.type])}</span><span>{t(regions[entry.region])}</span></div>
                   </div>
                   <div className="chart-level">
                     <strong title={t("显示等级")}>{entry.level ?? "—"}</strong>
