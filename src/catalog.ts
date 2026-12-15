@@ -1,4 +1,5 @@
 import { chartRating } from "./rating";
+import type { FullCombo } from "./rating";
 
 export type Region = "cn" | "jp";
 export type ChartType = "standard" | "dx" | "utage" | "utage2p";
@@ -65,6 +66,20 @@ export function displayTitle(title: string) {
   return title.trim() ? title : "（空白曲名）";
 }
 
+/**
+ * 返回当前曲库的 B15 新歌版本池：
+ * 舞萌DX 2027（及日服 CiRCLE / MAGiCAL）起，B15 包含最近 2 个大版本（国服为 2026 + 2027）；
+ * 此前版本仅包含最新 1 个版本。
+ */
+export function b15Versions(catalog: Catalog): string[] {
+  if (!catalog.versions.length) return [];
+  const latest = catalog.dataVersion || catalog.versions[catalog.versions.length - 1];
+  const twoVersionB15 =
+    (catalog.region === "cn" && /202[7-9]|20[3-9]\d/.test(latest))
+    || (catalog.region === "jp" && /CiRCLE|MAGiCAL/i.test(latest));
+  return catalog.versions.slice(twoVersionB15 ? -2 : -1);
+}
+
 export async function loadCatalog(region: Region, signal: AbortSignal): Promise<Catalog> {
   const response = await fetch(`${import.meta.env.BASE_URL}catalog/${region}.json`, { signal });
   if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
@@ -127,7 +142,7 @@ export function sortCharts(
   mode: SortMode,
   options: {
     playlistOrder?: Map<string, number>;
-    scores?: Record<string, { achievement: number }>;
+    scores?: Record<string, { achievement: number; fc?: FullCombo }>;
     versionOrder?: Map<string, number>;
   } = {},
 ): ChartEntry[] {
@@ -145,10 +160,12 @@ export function sortCharts(
         || titleCollation.compare(a.title, b.title);
     }
     if (mode === "rating-desc") {
-      const aScore = scores?.[a.key]?.achievement;
-      const bScore = scores?.[b.key]?.achievement;
-      const aRating = aScore !== undefined ? chartRating(a.constant, aScore) : null;
-      const bRating = bScore !== undefined ? chartRating(b.constant, bScore) : null;
+      const aSnap = scores?.[a.key];
+      const bSnap = scores?.[b.key];
+      const aScore = aSnap?.achievement;
+      const bScore = bSnap?.achievement;
+      const aRating = aScore !== undefined ? chartRating(a.constant, aScore, aSnap?.fc) : null;
+      const bRating = bScore !== undefined ? chartRating(b.constant, bScore, bSnap?.fc) : null;
       if ((aRating !== null) !== (bRating !== null)) return aRating !== null ? -1 : 1;
       if (aRating !== null && bRating !== null) {
         if (aRating !== bRating) return bRating - aRating;

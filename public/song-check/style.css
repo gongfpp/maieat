@@ -344,3 +344,21 @@ h1 {
 }
 .region-source { display: inline-block; margin-top: .25rem; font-size: .75rem; }
 .region-cell[data-state="uncertain"] .region-badge { color: #664308; background: #fff0cc; }
+
+.hero-with-mascot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.hero-with-mascot .hero-main { min-width: 0; flex: 1; }
+.lookup-hero-mascot {
+  flex: 0 0 auto;
+  width: clamp(88px, 14vw, 132px);
+  height: auto;
+  filter: drop-shadow(0 8px 14px #163b2f24);
+}
+@media (max-width: 620px) {
+  .hero-with-mascot { flex-direction: column-reverse; align-items: flex-start; gap: 10px; }
+  .lookup-hero-mascot { width: 82px; }
+}

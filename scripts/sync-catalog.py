@@ -26,7 +26,7 @@ SOURCES = {
     "dxrating": "https://miruku.dxrating.net/api/v1/dxdata",
     "sega": "https://maimai.sega.jp/data/maimai_songs.json",
 }
-CN_HISTORY_VERSIONS = (25000, 24000, 23000, 22000, 21000, 20000)
+CN_HISTORY_VERSIONS = (25500, 25000, 24000, 23000, 22000, 21000, 20000)
 for cn_version in CN_HISTORY_VERSIONS:
     SOURCES[f"lxns-{cn_version}"] = f'{SOURCES["lxns"]}&version={cn_version}'
 DIFFICULTIES = ("BASIC", "ADVANCED", "EXPERT", "MASTER", "Re:MASTER")
@@ -425,16 +425,22 @@ def write_snapshot(path, snapshot):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="Replace the local snapshots after validation")
+    parser.add_argument("--cn-version", type=int, default=None, help="Explicit LXNS CN version code, e.g. 26000 for 舞萌DX 2027")
     args = parser.parse_args()
+    if args.cn_version is not None:
+        SOURCES["lxns"] = f'{SOURCES["lxns"]}&version={args.cn_version}'
     # The two LXNS endpoints share a host. Request them sequentially.
     with ThreadPoolExecutor(max_workers=3) as pool:
         jp = pool.submit(fetch, "dxrating")
         official = pool.submit(fetch, "sega")
         cn, cn_source = fetch("lxns")
         aliases, alias_source = fetch("lxnsAliases")
+        current_cn_version = cn["versions"][-1]["version"]
         cn_history = []
         history_sources = {}
         for version in CN_HISTORY_VERSIONS:
+            if version >= current_cn_version:
+                continue
             historical_catalog, source = fetch(f"lxns-{version}")
             cn_history.append((version, historical_catalog))
             history_sources[str(version)] = source

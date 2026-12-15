@@ -361,8 +361,13 @@ ${social}
   </header>
   <main class="shell">
     <article>
-      <h1>${escapeHtml(copy.title)}</h1>
-      <p class="lead">${escapeHtml(copy.answerFirst)}</p>
+      <div class="guide-simple-hero">
+        <div>
+          <h1>${escapeHtml(copy.title)}</h1>
+          <p class="lead">${escapeHtml(copy.answerFirst)}</p>
+        </div>
+        <img class="guide-hero-mascot" src="/mascot/search.webp" width="108" height="108" decoding="async" alt="" aria-hidden="true">
+      </div>
       <div class="playlist-actions">
         <a class="action" href="${escapeHtml(copy.lookupPath)}">${escapeHtml(copy.openLookup)}</a>
         <a href="${escapeHtml(copy.guidesPath)}">${escapeHtml(copy.openGuides)}</a>

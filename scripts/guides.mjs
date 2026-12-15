@@ -266,8 +266,13 @@ ${tags}
   <main class="shell">
     <article>
       ${playlistId ? `${playlistLinks(site, playlistId)}${playlistHeader(site, title, description, playlistId)}` : `
-      <h1>${escapeHtml(title)}</h1>
-      <p class="lead">${escapeHtml(description)}</p>`}
+      <div class="guide-simple-hero">
+        <div>
+          <h1>${escapeHtml(title)}</h1>
+          <p class="lead">${escapeHtml(description)}</p>
+        </div>
+        <img class="guide-hero-mascot" src="/mascot/search.webp" width="104" height="104" decoding="async" alt="" aria-hidden="true">
+      </div>`}
       ${content}
     </article>
   </main>
@@ -351,9 +356,17 @@ function playlistLinks(site, active) {
     ).join(" ") + "</nav>";
 }
 
+const playlistMascots = {
+  "13-plus": "cheer",
+  "star-slides": "slide",
+  "stamina": "stamina",
+  "quirky-charts": "quirky",
+};
+
 function playlistHeader(site, title, description, id) {
   const covers = playlists[id].picks.slice(0, 4).map(({ id: songId }, index) =>
     `<img src="/guides/jackets/${songId}.webp" width="120" height="120" decoding="async" alt="${escapeHtml(playlists[id].title[site.code])} ${index + 1}">`).join("");
+  const mascot = playlistMascots[id] || "eat";
   return `
     <header class="playlist-hero">
       <div class="playlist-hero-copy">
@@ -364,7 +377,10 @@ function playlistHeader(site, title, description, id) {
           ${id === "13-plus" ? `<a href="${escapeHtml(site.home)}?level=13%2B">${escapeHtml(site.openLevel)}</a>` : ""}
         </div>
       </div>
-      <div class="playlist-art" aria-hidden="true">${covers}</div>
+      <div class="playlist-art" aria-hidden="true">
+        ${covers}
+        <img class="playlist-mascot" src="/mascot/${mascot}.webp" width="96" height="96" decoding="async" alt="">
+      </div>
     </header>`;
 }
 

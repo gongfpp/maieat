@@ -2,6 +2,7 @@ import Papa from "papaparse";
 import { difficulties, normalizeQuery } from "./catalog";
 import type { ChartEntry, ChartType, Region } from "./catalog";
 import { t } from "./i18n";
+import { normalizeFc } from "./rating";
 import type { ScoreSnapshot } from "./collection";
 
 type Row = Record<string, unknown>;
@@ -26,6 +27,7 @@ function readRows(value: string): unknown[] {
       if (!payload || typeof payload !== "object") break;
       const object = payload as Row;
       if (Array.isArray(object.sd) && Array.isArray(object.dx)) return [...object.sd, ...object.dx];
+      if (Array.isArray(object.standard) && Array.isArray(object.dx)) return [...object.standard, ...object.dx];
       if (object.achievements !== undefined || object.achievement !== undefined) return [object];
       payload = object.records ?? object.scores ?? object.data ?? object.charts;
     }
@@ -85,11 +87,12 @@ export function matchScores(value: string, source: ScoreSource, region: Region, 
       : fields.level_index ?? fields.difficulty_index ?? fields.difficulty ?? fields["难度"]);
     const rawScore = valueText(fields.achievements ?? fields.achievement ?? fields["达成率"]).replace(/[%％]$/, "");
     const achievement = Number(rawScore);
+    const fc = normalizeFc(fields.fc ?? fields.full_combo ?? fields["连击"]);
     const input = title || id || t("第 {index} 条", { index: index + 1 });
     const rawRegion = valueText(fields.region ?? fields["区服"]).toLowerCase();
     const rowRegion = rawRegion === "国服" ? "cn" : rawRegion === "日服" ? "jp" : rawRegion;
-    const score = rawScore && Number.isFinite(achievement) && achievement >= 0 && achievement <= 101
-      ? { source, achievement } : null;
+    const score: ScoreSnapshot | null = rawScore && Number.isFinite(achievement) && achievement >= 0 && achievement <= 101
+      ? { source, achievement, ...(fc ? { fc } : {}) } : null;
     const unmatched = (reason: string): ScoreMatch => ({ input, score, chart: null, status: "unmatched", reason });
     if (!score) return unmatched(t("达成率无效"));
     if (rowRegion && rowRegion !== region) return unmatched(t("区服与所选曲库不一致"));
@@ -99,7 +102,10 @@ export function matchScores(value: string, source: ScoreSource, region: Region, 
       && (!artist || normalizeQuery(chart.artist ?? "") === normalizeQuery(artist));
     const titleKey = normalizeQuery(title);
     if (id && source !== "diving-fish") {
-      const identified = (byId.get(id) ?? []).filter(signature);
+      const numericId = Number(id);
+      const altId = Number.isInteger(numericId) && numericId > 10000 && numericId < 100000 ? String(numericId % 10000) : "";
+      const idCandidates = byId.get(id) ?? (altId ? byId.get(altId) : undefined) ?? [];
+      const identified = idCandidates.filter(signature);
       if (identified.length === 1 && (!titleKey || [identified[0].title, ...identified[0].aliases].some((name) => normalizeQuery(name) === titleKey))) {
         return { input, score, chart: identified[0], status: "exact", reason: t("区服、曲目 ID、类型和难度一致") };
       }

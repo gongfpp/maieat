@@ -3,7 +3,7 @@ import { chartStyle } from "./chartTheme";
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { trackEvent } from "./analytics";
-import { catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, matchesQuery, queryTokens, regions, sortCharts, statuses, types } from "./catalog";
+import { b15Versions, catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, matchesQuery, queryTokens, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
 import { MAX_TAGS, mergeScores, moveChart, moveChartToIndex, normalizeTags, removeChart, toggleChart } from "./collection";
 import type { Collection, CollectionEntry, ScoreSnapshot } from "./collection";
@@ -75,7 +75,7 @@ import { playlistIds, playlists, playlistTitle } from "./playlists";
 import type { PlaylistId } from "./playlists";
 import { locale, localeMeta, localePath, t } from "./i18n";
 import { localeOrder } from "./locales";
-import { chartRating } from "./rating";
+import { chartRating, fcLabel } from "./rating";
 import { feedbackQqGroup, siteName, siteSloganFor, sisterProjectUrl } from "./site";
 import { useCloudCollection } from "./useCloudCollection";
 
@@ -92,7 +92,7 @@ const dateFormat = new Intl.DateTimeFormat(localeMeta[locale].numberLocale, {
 const playlistOrder = new Map(playlistIds.map((id) => [
   id, new Map(playlists[id].picks.map((pick, index) => [JSON.stringify([playlists[id].region, pick.id, pick.type, pick.index]), index])),
 ]));
-const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", difficulty: "", type: "", levels: [] as string[], includeInactive: false, sort: "" as SortMode | "" };
+const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", b15Only: false, difficulty: "", type: "", levels: [] as string[], includeInactive: false, sort: "" as SortMode | "" };
 
 function initialRegion(): Region {
   return new URLSearchParams(location.search).get("region") === "jp" ? "jp" : "cn";
@@ -125,6 +125,7 @@ function initialFilters(): typeof emptyFilters {
     song: playlist ? params.get("song") ?? "" : "",
     query: params.get("q")?.slice(0, 160) ?? "",
     version: params.get("version")?.slice(0, 64) ?? "",
+    b15Only: params.get("b15") === "1",
     levels,
     type: type === "dx" || type === "standard" || type === "utage" || type === "utage2p" ? type : "",
     difficulty: difficulties.find((value) => value === difficulty) ?? "",
@@ -133,14 +134,16 @@ function initialFilters(): typeof emptyFilters {
   };
 }
 
-function ChartCard({ entry, checked, score, onToggle }: {
+function ChartCard({ entry, checked, isB15, score, onToggle }: {
   entry: ChartEntry;
   checked: boolean;
+  isB15: boolean;
   score?: ScoreSnapshot;
   onToggle: () => void;
 }) {
   const title = displayTitle(entry.title);
-  const rating = score ? chartRating(entry.constant, score.achievement) : null;
+  const rating = score ? chartRating(entry.constant, score.achievement, score.fc) : null;
+  const fc = fcLabel(score?.fc);
   return (
     <article className="chart-card" style={chartStyle(entry.difficultyIndex)} data-difficulty={entry.difficultyIndex ?? "party"} data-selected={checked}
       onClick={(event) => {
@@ -160,6 +163,7 @@ function ChartCard({ entry, checked, score, onToggle }: {
           <span className="difficulty">{entry.difficulty}</span>
           <span className={`chart-type ${entry.type}`}>{t(types[entry.type])}</span>
           <span className="chart-version" title={entry.version ?? t("版本未知")}>{entry.version ?? t("版本未知")}</span>
+          {isB15 && entry.status === "active" && <span className="b15-badge">{t("B15 新歌")}</span>}
           {entry.status !== "active" && <span className="chart-status">{t(statuses[entry.status])}</span>}
 
         </div>
@@ -169,7 +173,7 @@ function ChartCard({ entry, checked, score, onToggle }: {
         <span title={t("谱面定数")}>{entry.constant?.toFixed(1) ?? "—"}</span>
         {score && (
           <span className="imported-score" title={rating !== null ? t("导入的个人达成率 · Rating {rating}", { rating }) : t("导入的个人达成率")}>
-            {score.achievement.toFixed(4)}%{rating !== null ? ` · ${rating}` : ""}
+            {score.achievement.toFixed(4)}%{fc ? ` ${fc}` : ""}{rating !== null ? ` · ${rating}` : ""}
           </span>
         )}
       </div>
@@ -300,6 +304,8 @@ export function App() {
   const scoreSortDisabled = !hasRegionScores;
   const scoreSortSuffix = hasRegionScores ? "" : t("（需先导入成绩）");
   const versionOrder = useMemo(() => new Map((catalog?.versions ?? []).map((version, index) => [version, index])), [catalog]);
+  const b15List = useMemo(() => catalog ? b15Versions(catalog) : [], [catalog]);
+  const b15Set = useMemo(() => new Set(b15List), [b15List]);
   const defaultSort: SortMode = filters.playlist ? "playlist" : "level-desc";
   const effectiveSort: SortMode = (
     ((filters.sort === "rating-desc" || filters.sort === "score-desc" || filters.sort === "score-asc") && !hasRegionScores)
@@ -318,6 +324,7 @@ export function App() {
       && (genre === allGenres || (genre === selectedGenre ? activeSelection?.has(entry.key) : entry.genre === genre))
       && (!tokens.length || matchesQuery(entry, tokens))
       && (!filters.version || entry.version === filters.version)
+      && (!filters.b15Only || (entry.version !== null && b15Set.has(entry.version)))
       && (!filters.difficulty || entry.difficulty === filters.difficulty)
       && (!filters.type || entry.type === filters.type)
       && (!filters.levels.length || (entry.level !== null && filters.levels.includes(entry.level)))
@@ -327,7 +334,7 @@ export function App() {
       scores: collection.scores,
       versionOrder,
     });
-  }, [entries, filters, genre, activeSelection, effectiveSort, collection.scores, versionOrder]);
+  }, [entries, filters, genre, activeSelection, effectiveSort, collection.scores, versionOrder, b15Set]);
 
   const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, lastPage);
@@ -337,7 +344,7 @@ export function App() {
   const heading = genre === allGenres
     ? filters.playlist ? playlistTitle(filters.playlist, locale) : copy.heading
     : genre === selectedGenre ? t("已选谱面") : genre;
-  const canReset = genre !== allGenres || filters.includeInactive || filters.query || filters.levels.length
+  const canReset = genre !== allGenres || filters.includeInactive || filters.b15Only || filters.query || filters.levels.length
     || filters.type || filters.difficulty || filters.version || filters.playlist || filters.song || Boolean(filters.sort);
   const selectedInRegion = collection.entries.filter((entry) => entry.region === region).length;
 
@@ -399,6 +406,7 @@ export function App() {
     if (filters.song) params.set("song", filters.song);
     if (filters.query.trim()) params.set("q", filters.query.trim());
     if (filters.version) params.set("version", filters.version);
+    if (filters.b15Only) params.set("b15", "1");
     if (filters.difficulty) params.set("difficulty", filters.difficulty);
     if (filters.type) params.set("type", filters.type);
     if (filters.levels.length) params.set("levels", filters.levels.join(","));
@@ -503,6 +511,7 @@ export function App() {
     if (genre !== allGenres) chips.push({ id: "genre", label: genre === selectedGenre ? t("已选谱面") : genre, clear: () => selectGenre(allGenres) });
     if (filters.query.trim()) chips.push({ id: "query", label: `“${filters.query.trim()}”`, clear: () => updateFilters({ query: "" }) });
     if (filters.version) chips.push({ id: "version", label: filters.version, clear: () => updateFilters({ version: "" }) });
+    if (filters.b15Only) chips.push({ id: "b15", label: t("仅看 B15 新歌"), clear: () => updateFilters({ b15Only: false }) });
     if (filters.type) chips.push({ id: "type", label: t(types[filters.type as ChartType]), clear: () => updateFilters({ type: "" }) });
     if (filters.difficulty) chips.push({ id: "difficulty", label: filters.difficulty, clear: () => updateFilters({ difficulty: "" }) });
     for (const level of filters.levels) {
@@ -643,6 +652,7 @@ export function App() {
               <h1>{defaultView ? copy.heading : heading}</h1>
               {defaultView && !returning && <p className="hero-hint">{t("选谱、写推荐理由，一键生成推荐图。")}</p>}
             </div>
+            {defaultView && !returning && <img className="hero-mascot" src={`${import.meta.env.BASE_URL}mascot/eat.webp`} width="92" height="92" alt="" aria-hidden="true" />}
             {defaultView && <ExamplePosterDialog compact={returning} region={region} catalog={entries} open={exampleOpen}
               onClose={() => setExampleOpen(false)} onOpen={() => {
                 setExampleOpen(true);
@@ -717,6 +727,17 @@ export function App() {
                   </div>
                 </div>
                 <div className="filter-bottom">
+                  {b15List.length > 0 && (
+                    <button
+                      type="button"
+                      className="b15-toggle"
+                      aria-pressed={filters.b15Only}
+                      title={t("B15 新歌池：{versions}", { versions: b15List.join(" + ") })}
+                      onClick={() => updateFilters({ b15Only: !filters.b15Only, version: "" })}
+                    >
+                      {t("仅看 B15 新歌")}
+                    </button>
+                  )}
                   <label className="status-filter extra-filter">
                     <input type="checkbox" checked={filters.includeInactive}
                       onChange={(event) => updateFilters({ includeInactive: event.target.checked })} />
@@ -777,11 +798,12 @@ export function App() {
               </div>
               {listed.length ? (
                 <div className="chart-grid" key={region}>
-                  {listed.map((entry) => <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} score={collection.scores[entry.key]}
+                  {listed.map((entry) => <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} isB15={entry.version !== null && b15Set.has(entry.version)} score={collection.scores[entry.key]}
                     onToggle={() => handleToggleChart(entry)} />)}
                 </div>
               ) : (
                 <div className="notice empty-state">
+                  <img className="empty-mascot" src={`${import.meta.env.BASE_URL}mascot/search.webp`} width="84" height="84" alt="" aria-hidden="true" />
                   <p>{t("没有符合条件的谱面。")}</p>
                   <div className="empty-state-actions">
                     {canReset && (

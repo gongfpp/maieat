@@ -553,6 +553,9 @@ const en: Record<string, string> = {
   "确认合并": "Confirm merge",
   "备份文件包含 {count} 条无效谱面，已拒绝导入。请确认导出文件完整且未被篡改。": "Backup rejected: {count} invalid chart entries found. Please check that the exported JSON is complete and unmodified.",
   "已恢复标签「{tag}」，其中 {skipped} 张谱面已达 4 个标签上限，未重复写入。": "Restored tag \"{tag}\". {skipped} chart(s) already had 4 tags and were kept at the limit.",
+  "仅看 B15 新歌": "B15 new charts",
+  "B15 新歌": "B15",
+  "B15 新歌池：{versions}": "B15 pool: {versions}",
 };
 
 const ja: Record<string, string> = {
@@ -921,6 +924,9 @@ const ja: Record<string, string> = {
   "确认合并": "統合を確定",
   "备份文件包含 {count} 条无效谱面，已拒绝导入。请确认导出文件完整且未被篡改。": "無効な譜面データが {count} 件見つかったため、インポートを中止しました。ファイルが破損していないか確認してください。",
   "已恢复标签「{tag}」，其中 {skipped} 张谱面已达 4 个标签上限，未重复写入。": "タグ「{tag}」を復元しました。すでにタグが4個ある {skipped} 譜面は上限を維持しました。",
+  "仅看 B15 新歌": "B15 新曲のみ",
+  "B15 新歌": "B15",
+  "B15 新歌池：{versions}": "B15 対象：{versions}",
 };
 
 export const messages: Record<Locale, Record<string, string>> = { zh: {}, en, ja };

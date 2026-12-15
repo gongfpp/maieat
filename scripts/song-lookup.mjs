@@ -455,11 +455,14 @@ ${headExtras(home, locale)}
     </div>
   </header>
   <main id="main">
-    <section class="hero shell">
-      <p class="eyebrow">${escapeHtml(meta.eyebrow)}</p>
-      <h1>${escapeHtml(meta.h1)}</h1>
-      <p class="lead">${escapeHtml(meta.lead)}</p>
-      <p class="data-note">${escapeHtml(format(meta.updated, { date: dateLabel(checkedOn, locale), count: songCount }))}</p>
+    <section class="hero shell hero-with-mascot">
+      <div class="hero-main">
+        <p class="eyebrow">${escapeHtml(meta.eyebrow)}</p>
+        <h1>${escapeHtml(meta.h1)}</h1>
+        <p class="lead">${escapeHtml(meta.lead)}</p>
+        <p class="data-note">${escapeHtml(format(meta.updated, { date: dateLabel(checkedOn, locale), count: songCount }))}</p>
+      </div>
+      <img class="lookup-hero-mascot" src="/mascot/search.webp" width="128" height="128" decoding="async" alt="" aria-hidden="true">
     </section>
     <section class="search-section shell" aria-labelledby="search-heading">
       <h2 class="sr-only" id="search-heading">${escapeHtml(meta.searchHeading)}</h2>

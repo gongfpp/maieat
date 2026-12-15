@@ -1,11 +1,14 @@
 import type { ChartEntry } from "./catalog";
 import { t } from "./i18n";
+import { fcRank, normalizeFc } from "./rating";
+import type { FullCombo } from "./rating";
 import { siteName } from "./site";
 
 export type CollectionEntry = Omit<ChartEntry, "searchText" | "aliases"> & { comment: string; tags: string[] };
 export interface ScoreSnapshot {
   source: "lxns" | "diving-fish" | "generic";
   achievement: number;
+  fc?: FullCombo;
 }
 export interface Collection {
   entries: CollectionEntry[];
@@ -16,7 +19,11 @@ export interface Collection {
 export function mergeScores(current: Collection["scores"], incoming: Collection["scores"]) {
   let merged = current;
   for (const [key, score] of Object.entries(incoming)) {
-    if ((current[key]?.achievement ?? -1) >= score.achievement) continue;
+    const existing = current[key];
+    if (existing) {
+      if (existing.achievement > score.achievement) continue;
+      if (existing.achievement === score.achievement && fcRank(existing.fc) >= fcRank(score.fc)) continue;
+    }
     if (merged === current) merged = { ...current };
     merged[key] = score;
   }
@@ -196,9 +203,11 @@ export function parseCollectionBackup(text: string): BackupParseResult {
       && typeof item.scoreSnapshot.source === "string"
       && allowedSources.has(item.scoreSnapshot.source)
     ) {
+      const fc = normalizeFc(item.scoreSnapshot.fc);
       scores[key] = {
         source: item.scoreSnapshot.source as ScoreSnapshot["source"],
         achievement: item.scoreSnapshot.achievement,
+        ...(fc ? { fc } : {}),
       };
     }
   }

@@ -14,6 +14,7 @@ import { ScoreImportPanel } from "./ScoreImportPanel";
 import { SharePanel } from "./Share";
 import { CustomTagPool, presetTags, readCustomTags, saveCustomTags, TagEditor } from "./TagEditor";
 import { t } from "./i18n";
+import { chartRating, fcLabel } from "./rating";
 
 const panelTitles = {
   entries: "我的推荐清单", poster: "推荐图", import: "导入成绩", share: "分享清单", account: "账号与同步",
@@ -336,7 +337,12 @@ export function CollectionDrawer({
               </div>
             </section>
           )}
-          {entries.length === 0 && <p className="notice">{t("从曲库勾选谱面后，就能在这里编辑推荐。")}</p>}
+          {entries.length === 0 && (
+            <div className="notice empty-state">
+              <img className="empty-mascot" src={`${import.meta.env.BASE_URL}mascot/eat.webp`} width="76" height="76" alt="" aria-hidden="true" />
+              <p>{t("从曲库勾选谱面后，就能在这里编辑推荐。")}</p>
+            </div>
+          )}
           {visibleEntries.map((entry) => {
             const index = indexMap.get(entry.key) ?? 0;
             const title = displayTitle(entry.title);
@@ -368,7 +374,16 @@ export function CollectionDrawer({
                         <span>{t(regions[entry.region])}</span>
                         <span className="constant" title={t("谱面定数")}>{entry.constant?.toFixed(1) ?? "—"}</span>
                       </span>
-                      {scores[entry.key] && <small className="imported-score">{t("个人达成率")} {scores[entry.key].achievement.toFixed(4)}%</small>}
+                      {scores[entry.key] && (() => {
+                        const snap = scores[entry.key];
+                        const rt = chartRating(entry.constant, snap.achievement, snap.fc);
+                        const fc = fcLabel(snap.fc);
+                        return (
+                          <small className="imported-score">
+                            {t("个人达成率")} {snap.achievement.toFixed(4)}%{fc ? ` · ${fc}` : ""}{rt !== null ? ` · Rt ${rt}` : ""}
+                          </small>
+                        );
+                      })()}
                       {!editing && entry.comment && <span className="note-snippet">{entry.comment}</span>}
                       {!editing && !!entry.tags.length && <span className="entry-tags">{entry.tags.map(tag =>
                         <span key={tag}>{presetTags.includes(tag) ? t(tag) : tag}</span>)}</span>}

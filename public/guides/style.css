@@ -244,3 +244,37 @@ dd { margin: 4px 0 0; }
   color: #203b35;
 }
 .guide-table-wrap[open] .data-table-wrap { margin-top: 12px; }
+
+/* Mascot placements */
+.playlist-art { position: relative; }
+.playlist-mascot {
+  position: absolute !important;
+  right: -14px;
+  bottom: -18px;
+  width: clamp(72px, 11vw, 108px) !important;
+  height: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 6px 10px #163b2f28);
+  pointer-events: none;
+}
+.guide-simple-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.guide-hero-mascot {
+  flex: 0 0 auto;
+  width: clamp(80px, 12vw, 112px);
+  height: auto;
+  filter: drop-shadow(0 6px 12px #163b2f22);
+}
+@media (max-width: 620px) {
+  .playlist-mascot { right: -8px; bottom: -12px; width: 64px !important; }
+  .guide-simple-hero { flex-direction: column-reverse; align-items: flex-start; gap: 10px; }
+  .guide-hero-mascot { width: 76px; }
+}

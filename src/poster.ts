@@ -8,7 +8,7 @@ import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { t } from "./i18n";
 import { jacketUrl, loadJackets } from "./jackets";
 import { encodePng } from "./png";
-import { achievementRank, chartRating, targetRatings } from "./rating";
+import { achievementRank, chartRating, fcLabel, targetRatings } from "./rating";
 import { posterDomain, siteName } from "./site";
 
 const margin = 26;
@@ -185,7 +185,7 @@ function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, 
   const typePillWidth = Math.ceil(context.measureText(typePill).width) + 12;
 
   const targets = targetRatings(entry.constant);
-  const targetText = targets ? `SSS+ ${targets.sssPlus} · SSS ${targets.sss}` : "";
+  const targetText = targets ? `AP ${targets.ap} · SSS+ ${targets.sssPlus} · SSS ${targets.sss}` : "";
 
   let scoreMain = "";
   let scoreMainWidth = 0;
@@ -193,10 +193,11 @@ function measureCard(context: CanvasRenderingContext2D, entry: CollectionEntry, 
   let scoreRtWidth = 0;
   let scorePillWidth = 0;
   if (score) {
-    const rt = chartRating(entry.constant, score.achievement);
+    const rt = chartRating(entry.constant, score.achievement, score.fc);
     const rank = achievementRank(score.achievement);
+    const fc = fcLabel(score.fc);
     const prefix = localeScorePrefix();
-    scoreMain = `${prefix}${score.achievement.toFixed(4)}% (${rank})`;
+    scoreMain = `${prefix}${score.achievement.toFixed(4)}% (${fc ? `${rank} · ${fc}` : rank})`;
     context.font = scoreFont;
     scoreMainWidth = Math.ceil(context.measureText(scoreMain).width);
     if (rt !== null) {
@@ -485,7 +486,7 @@ function buildHeaderPills(
       if (!score) continue;
       matchedCount += 1;
       sumAchievement += score.achievement;
-      const rt = chartRating(entry.constant, score.achievement);
+      const rt = chartRating(entry.constant, score.achievement, score.fc);
       if (rt !== null) maxRating = maxRating === null ? rt : Math.max(maxRating, rt);
     }
     if (matchedCount > 0) {
@@ -604,6 +605,7 @@ export async function createPoster(
 
   const jackets = new Map<string, Promise<HTMLImageElement | undefined>>();
   const blurredBackdrops = new Map<string, HTMLCanvasElement | undefined>();
+  const mascotPromise = loadJacket(`${import.meta.env.BASE_URL}mascot/eat.png`, signal);
 
   const file = await encodePng(width, height, async (bandTop, bandHeight) => {
     const bandBottom = bandTop + bandHeight;
@@ -729,11 +731,23 @@ export async function createPoster(
       context.lineTo(width - margin, footerLineY);
       context.stroke();
 
-      context.textAlign = "center";
+      const footerText = `${posterDomain} · ${t("由 {site} 生成", { site: siteName })}`;
       context.font = `650 14.5px ${face}`;
       context.fillStyle = theme.footerInk;
-      context.fillText(`${posterDomain} · ${t("由 {site} 生成", { site: siteName })}`, width / 2, footerLineY + 28);
-      context.textAlign = "left";
+      const mascotImg = await mascotPromise;
+      if (mascotImg) {
+        const textW = context.measureText(footerText).width;
+        const stamp = 28;
+        const totalW = stamp + 8 + textW;
+        const startX = (width - totalW) / 2;
+        context.drawImage(mascotImg, startX, footerLineY + 9, stamp, stamp);
+        context.textAlign = "left";
+        context.fillText(footerText, startX + stamp + 8, footerLineY + 28);
+      } else {
+        context.textAlign = "center";
+        context.fillText(footerText, width / 2, footerLineY + 28);
+        context.textAlign = "left";
+      }
     }
 
     return context.getImageData(0, 0, width, bandHeight);
