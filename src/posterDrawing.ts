@@ -58,16 +58,29 @@ export function wrap(context: CanvasRenderingContext2D, text: string, width: num
   return lines;
 }
 
-export function rounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, fill: string | CanvasGradient) {
+export function roundRectPath(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number) {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
   context.beginPath();
-  context.roundRect(x, y, w, h, radius);
+  if (typeof context.roundRect === "function") {
+    context.roundRect(x, y, w, h, r);
+    return;
+  }
+  context.moveTo(x + r, y);
+  context.arcTo(x + w, y, x + w, y + h, r);
+  context.arcTo(x + w, y + h, x, y + h, r);
+  context.arcTo(x, y + h, x, y, r);
+  context.arcTo(x, y, x + w, y, r);
+  context.closePath();
+}
+
+export function rounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, fill: string | CanvasGradient) {
+  roundRectPath(context, x, y, w, h, radius);
   context.fillStyle = fill;
   context.fill();
 }
 
 export function strokeRounded(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number, stroke: string, lineWidth = 1) {
-  context.beginPath();
-  context.roundRect(x, y, w, h, radius);
+  roundRectPath(context, x, y, w, h, radius);
   context.strokeStyle = stroke;
   context.lineWidth = lineWidth;
   context.stroke();
@@ -88,7 +101,7 @@ export function loadJacket(url: string, signal: AbortSignal) {
       resolve(result);
     };
     const stop = () => done();
-    const timeout = window.setTimeout(stop, 3_500);
+    const timeout = window.setTimeout(stop, 6_000);
     signal.addEventListener("abort", stop, { once: true });
     image.onload = () => done(image);
     image.onerror = stop;

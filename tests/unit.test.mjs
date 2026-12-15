@@ -175,3 +175,46 @@ test("mergeScores & server cleanCollection preserve fc and upgrade same-achievem
     scores: { [key]: { source: "lxns", achievement: 100.5, fc: "bogus" } },
   }), { status: 400 });
 });
+
+test("computeRatingGain & findNearMissCharts calculate net B50 gain and near-miss targets", async () => {
+  const { computeRatingGain, findNearMissCharts } = await import("../src/b50.ts");
+  const makeEntry = (id, version, constant) => ({
+    key: JSON.stringify(["cn", String(id), "dx", 3]),
+    region: "cn",
+    songId: String(id),
+    title: `Chart ${id}`,
+    artist: "Artist",
+    genre: "舞萌",
+    jacket: null,
+    aliases: [],
+    searchText: `chart ${id}`,
+    type: "dx",
+    difficultyIndex: 3,
+    difficulty: "MASTER",
+    level: "14",
+    constant,
+    version,
+    status: "active",
+  });
+
+  // Fill 15 B15 slots: entries[0] at 100.4% (303 Rt), entries[1] at 100.5% FC (315 Rt), others at 99.9% (290 Rt, floor = 290).
+  const entries = Array.from({ length: 16 }, (_, i) => makeEntry(i + 1, "舞萌DX 2027", i === 15 ? 14.2 : 14.0));
+  const scores = {};
+  for (let i = 0; i < 15; i += 1) {
+    scores[entries[i].key] = { achievement: i === 0 ? 100.4 : i === 1 ? 100.5 : 99.9, fc: i === 1 ? "fc" : undefined, importedAt: "2026-12-15T00:00:00Z" };
+  }
+  const summary = computeB50(entries, scores, ["舞萌DX 2026", "舞萌DX 2027"]);
+  assert.equal(summary.b15Floor, 295);
+
+  // In-pool chart at 100.4% (303 Rt) -> SSS+ (315 Rt) = +12 Rt net gain.
+  assert.equal(computeRatingGain(entries[0], scores[entries[0].key], summary, true, 100.5), 12);
+  // In-pool chart at 100.5% FC (315 Rt) -> AP+1 (316 Rt) = +1 Rt net gain.
+  assert.equal(computeRatingGain(entries[1], scores[entries[1].key], summary, true, 100.5, "ap"), 1);
+  // Out-of-pool 14.2 chart (SSS+ = 319 Rt) vs floor 295 = +24 Rt net gain.
+  assert.equal(computeRatingGain(entries[15], undefined, summary, true, 100.5), 24);
+
+  const nearMiss = findNearMissCharts(entries, scores, summary, 5);
+  assert.equal(nearMiss.length, 2);
+  assert.ok(nearMiss.some((item) => item.entry.key === entries[0].key && item.kind === "sssPlus" && item.gain === 12));
+  assert.ok(nearMiss.some((item) => item.entry.key === entries[1].key && item.kind === "ap" && item.gain === 1));
+});

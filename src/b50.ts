@@ -18,12 +18,23 @@ export interface B50Summary {
   b15Total: number;
   b35: B50Entry[];
   b15: B50Entry[];
+  b35Keys: Set<string>;
+  b15Keys: Set<string>;
   b35Floor: number | null;
   b15Floor: number | null;
   apCount: number;
   sssPlusCount: number;
   b15Versions: string[];
   scoredCount: number;
+}
+
+export interface NearMissChart {
+  entry: ChartEntry;
+  score: ScoreSnapshot;
+  kind: "sssPlus" | "ap";
+  gain: number;
+  currentRating: number;
+  targetRating: number;
 }
 
 export interface RatingPlate {
@@ -108,6 +119,8 @@ export function computeB50(
     b15Total,
     b35,
     b15,
+    b35Keys: new Set(b35.map((item) => item.entry.key)),
+    b15Keys: new Set(b15.map((item) => item.entry.key)),
     b35Floor: b35.length >= 35 ? b35[34].rating : null,
     b15Floor: b15.length >= 15 ? b15[14].rating : null,
     apCount: all50.filter((item) => item.apBonus > 0).length,
@@ -115,4 +128,87 @@ export function computeB50(
     b15Versions: b15VersionList,
     scoredCount,
   };
+}
+
+/**
+ * 计算单张谱面打到目标分（默认 SSS+ 100.5%）时，对当前 B50 总分的净涨幅。
+ * 若已在 B35/B15 内则计算差值；若不在则与对应池地板分对比（池未满则地板按 0 计）。
+ */
+export function computeRatingGain(
+  entry: ChartEntry,
+  score: ScoreSnapshot | undefined,
+  summary: B50Summary,
+  isB15: boolean,
+  targetAchievement = 100.5,
+  targetFc?: "ap",
+): number {
+  if (entry.status !== "active" || entry.type === "utage" || entry.type === "utage2p" || entry.constant === null) {
+    return 0;
+  }
+  const targetRt = chartRating(entry.constant, targetAchievement, targetFc);
+  if (targetRt === null) return 0;
+
+  const inPool = isB15 ? summary.b15Keys.has(entry.key) : summary.b35Keys.has(entry.key);
+  if (inPool && score) {
+    const currentRt = chartRating(entry.constant, score.achievement, score.fc) ?? 0;
+    return Math.max(0, targetRt - currentRt);
+  }
+  const floor = isB15 ? (summary.b15Floor ?? 0) : (summary.b35Floor ?? 0);
+  return Math.max(0, targetRt - floor);
+}
+
+/**
+ * 找出「临门一脚」最容易提分的谱面：
+ * 1) 100.0% ~ 100.4999%（差一点 SSS+）
+ * 2) >= 100.5% 但尚未 AP（刷成 AP 可白拿 2027 AP+1）
+ */
+export function findNearMissCharts(
+  entries: ChartEntry[],
+  scores: Record<string, ScoreSnapshot>,
+  summary: B50Summary,
+  limit = 10,
+): NearMissChart[] {
+  const b15Set = new Set(summary.b15Versions);
+  const candidates: NearMissChart[] = [];
+
+  for (const entry of entries) {
+    if (entry.status !== "active" || entry.type === "utage" || entry.type === "utage2p" || entry.constant === null) continue;
+    const score = scores[entry.key];
+    if (!score) continue;
+    const isB15 = entry.version !== null && b15Set.has(entry.version);
+    const currentRating = chartRating(entry.constant, score.achievement, score.fc) ?? 0;
+
+    if (score.achievement >= 100.0 && score.achievement < 100.5) {
+      const gain = computeRatingGain(entry, score, summary, isB15, 100.5);
+      if (gain > 0) {
+        candidates.push({
+          entry,
+          score,
+          kind: "sssPlus",
+          gain,
+          currentRating,
+          targetRating: chartRating(entry.constant, 100.5) ?? currentRating,
+        });
+      }
+    } else if (score.achievement >= 100.5 && apBonus(score.fc) === 0) {
+      const gain = computeRatingGain(entry, score, summary, isB15, 100.5, "ap");
+      if (gain > 0) {
+        candidates.push({
+          entry,
+          score,
+          kind: "ap",
+          gain,
+          currentRating,
+          targetRating: chartRating(entry.constant, 100.5, "ap") ?? currentRating,
+        });
+      }
+    }
+  }
+
+  candidates.sort((a, b) =>
+    b.gain - a.gain
+    || b.score.achievement - a.score.achievement
+    || (b.entry.constant ?? 0) - (a.entry.constant ?? 0),
+  );
+  return candidates.slice(0, limit);
 }

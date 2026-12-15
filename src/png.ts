@@ -16,12 +16,44 @@ function chunk(name: string, data: Uint8Array) {
   return bytes;
 }
 
+export function canvasToPngBlob(canvas: HTMLCanvasElement, signal?: AbortSignal): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    canvas.toBlob((blob) => {
+      if (signal?.aborted) {
+        reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+        return;
+      }
+      if (!blob) reject(new Error("无法导出 PNG 图片。"));
+      else resolve(blob);
+    }, "image/png");
+  });
+}
+
 export async function encodePng(
   width: number,
   height: number,
   paint: (top: number, height: number) => Promise<ImageData>,
   signal: AbortSignal,
 ) {
+  // Fallback for iOS <16.4 / older WebViews where CompressionStream is unavailable.
+  if (typeof CompressionStream === "undefined") {
+    if (width * height > 12_000_000) throw new Error("当前浏览器版本过旧，无法导出超长图，请减少谱面数量或升级浏览器。");
+    const full = document.createElement("canvas");
+    full.width = width;
+    full.height = height;
+    const ctx = full.getContext("2d", { alpha: false });
+    if (!ctx) throw new Error("无法创建画布。");
+    const bandHeight = 256;
+    for (let top = 0; top < height; top += bandHeight) {
+      signal.throwIfAborted();
+      const count = Math.min(height - top, bandHeight);
+      const imageData = await paint(top, count);
+      ctx.putImageData(imageData, 0, top);
+    }
+    return canvasToPngBlob(full, signal);
+  }
+
   const header = new Uint8Array(13);
   const fields = new DataView(header.buffer);
   fields.setUint32(0, width);

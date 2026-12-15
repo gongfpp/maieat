@@ -26,7 +26,8 @@ function Surface({ image, onError, active, position, full = false }: {
   // Positions are fractions of the PNG. The embedded and fullscreen frames have different sizes.
   function apply(next: Position) {
     const el = frame.current!;
-    const scale = next.mode === "read" ? width / columnStep
+    const readScale = columns >= 4 ? Math.min(width / columnStep, 2.5) : width / columnStep;
+    const scale = next.mode === "read" ? readScale
       : next.mode === "native" ? width / el.clientWidth : next.scale;
     const center = next.mode === "read" ? columnCenter(next.column) : next.center;
     const value = { ...next, scale, center };
@@ -84,8 +85,10 @@ function Surface({ image, onError, active, position, full = false }: {
     if (!active) return;
     const el = frame.current!;
     const current = position.current;
-    if (full && current.mode === "fit" && el.clientWidth < 600) choose("read", 0);
-    else apply(current);
+    if (full && current.mode === "fit" && el.clientWidth < 600) {
+      if (columns >= 4) apply({ ...current, mode: "free", scale: 2, center: 0.25, top: 0 });
+      else choose("read", 0);
+    } else apply(current);
     let lastWidth = el.clientWidth;
     const observer = new ResizeObserver(() => {
       if (el.clientWidth && lastWidth !== el.clientWidth) {

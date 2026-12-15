@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { PosterViewer } from "./PosterViewer";
 import { trackEvent } from "./analytics";
-import type { B50Summary } from "./b50";
+import type { B50Summary, NearMissChart } from "./b50";
+import type { B50PosterTheme } from "./b50Poster";
 import { regions } from "./catalog";
 import type { Region } from "./catalog";
 import { downloadFile } from "./collection";
@@ -12,12 +13,25 @@ import { siteName } from "./site";
 
 interface Preview extends PosterImage { url: string; request: object }
 
-export function B50Panel({ region, summary, dataVersion, accountName, onOpenImport }: {
+const nameStorageKey = "maieat.b50.name.v1";
+const themeStorageKey = "maieat.b50.theme.v1";
+
+function readStoredName(): string {
+  try { return localStorage.getItem(nameStorageKey) ?? ""; } catch { return ""; }
+}
+
+function readStoredTheme(): B50PosterTheme {
+  try { return localStorage.getItem(themeStorageKey) === "vinyl" ? "vinyl" : "matcha"; } catch { return "matcha"; }
+}
+
+export function B50Panel({ region, summary, nearMiss, dataVersion, accountName, onOpenImport, onAddNearMiss }: {
   region: Region;
   summary: B50Summary;
+  nearMiss: NearMissChart[];
   dataVersion?: string;
   accountName?: string;
   onOpenImport: () => void;
+  onAddNearMiss?: () => void;
 }) {
   const hasScores = summary.b35.length > 0 || summary.b15.length > 0;
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -27,13 +41,23 @@ export function B50Panel({ region, summary, dataVersion, accountName, onOpenImpo
   const [notice, setNotice] = useState("");
   const [downloaded, setDownloaded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [customName, setCustomName] = useState<string>(readStoredName);
+  const [theme, setTheme] = useState<B50PosterTheme>(readStoredTheme);
+  const effectiveName = customName.trim() || accountName || "";
+  const [debouncedName, setDebouncedName] = useState(effectiveName);
   const urlRef = useRef<string | null>(null);
 
+  useEffect(() => {
+    if (effectiveName === debouncedName) return;
+    const timer = window.setTimeout(() => setDebouncedName(effectiveName), 250);
+    return () => window.clearTimeout(timer);
+  }, [effectiveName, debouncedName]);
+
   const request = useMemo(
-    () => ({ region, summary, dataVersion, accountName }),
-    [region, summary, dataVersion, accountName],
+    () => ({ region, summary, dataVersion, debouncedName, theme }),
+    [region, summary, dataVersion, debouncedName, theme],
   );
-  const poster = preview?.request === request ? preview : undefined;
+  const poster = preview?.request === request && debouncedName === effectiveName ? preview : undefined;
 
   useEffect(() => {
     if (!downloaded) return;
@@ -60,8 +84,9 @@ export function B50Panel({ region, summary, dataVersion, accountName, onOpenImpo
     setPreviewHidden(false);
     void import("./b50Poster")
       .then(({ createB50Poster }) => createB50Poster(region, summary, controller.signal, {
-        playerName: accountName,
+        playerName: debouncedName || undefined,
         dataVersion,
+        theme,
       }))
       .then((image) => {
         if (controller.signal.aborted) return;
@@ -76,6 +101,16 @@ export function B50Panel({ region, summary, dataVersion, accountName, onOpenImpo
     return () => controller.abort();
   }, [hasScores, request]);
 
+  function updateName(value: string) {
+    setCustomName(value);
+    try { localStorage.setItem(nameStorageKey, value); } catch { /* ignore */ }
+  }
+
+  function updateTheme(next: B50PosterTheme) {
+    setTheme(next);
+    try { localStorage.setItem(themeStorageKey, next); } catch { /* ignore */ }
+  }
+
   async function copyImage() {
     if (!poster || busy) return;
     setBusy(true);
@@ -85,7 +120,7 @@ export function B50Panel({ region, summary, dataVersion, accountName, onOpenImpo
         try {
           await navigator.clipboard.write([new ClipboardItem({ "image/png": poster.file })]);
           setCopied(true);
-          trackEvent("b50_poster_copy", { region, total: summary.total });
+          trackEvent("b50_poster_copy", { region, total: summary.total, theme });
           setNotice(t("图片已复制，粘贴到聊天窗口即可发送。"));
           return;
         } catch {
@@ -107,7 +142,7 @@ export function B50Panel({ region, summary, dataVersion, accountName, onOpenImpo
       if (navigator.share && navigator.canShare?.({ files })) {
         try {
           await navigator.share({ title: `${siteName} B50`, files });
-          trackEvent("b50_poster_share", { region, total: summary.total, method: "web_share" });
+          trackEvent("b50_poster_share", { region, total: summary.total, theme, method: "web_share" });
           return;
         } catch (error) {
           if ((error as Error).name === "AbortError") return;
@@ -168,6 +203,36 @@ export function B50Panel({ region, summary, dataVersion, accountName, onOpenImpo
         </div>
       </div>
 
+      <div className="b50-controls">
+        <label className="b50-name-field">
+          <span>{t("玩家昵称（选填）")}</span>
+          <input
+            type="text"
+            maxLength={24}
+            value={customName}
+            placeholder={accountName || t("默认显示 2027 预估成绩卡")}
+            onChange={(event) => updateName(event.target.value)}
+          />
+        </label>
+        <div className="b50-theme-switch" role="group" aria-label={t("海报风格")}>
+          <button type="button" className="button" aria-pressed={theme === "matcha"} onClick={() => updateTheme("matcha")}>
+            {t("清新抹茶")}
+          </button>
+          <button type="button" className="button" aria-pressed={theme === "vinyl"} onClick={() => updateTheme("vinyl")}>
+            {t("黑胶暗夜")}
+          </button>
+        </div>
+      </div>
+
+      {nearMiss.length > 0 && onAddNearMiss && (
+        <div className="b50-nearmiss-bar">
+          <span>{t("发现 {count} 首临门一脚谱面（差一点 SSS+ 或 AP+1）", { count: nearMiss.length })}</span>
+          <button type="button" className="button" onClick={onAddNearMiss}>
+            {t("一键加入练曲清单")}
+          </button>
+        </div>
+      )}
+
       <div className="task-actions export-actions">
         <button
           type="button"
@@ -178,7 +243,7 @@ export function B50Panel({ region, summary, dataVersion, accountName, onOpenImpo
             if (!poster) return;
             downloadFile(poster.file, poster.file.name);
             setDownloaded(true);
-            trackEvent("b50_poster_download", { region, total: summary.total });
+            trackEvent("b50_poster_download", { region, total: summary.total, theme });
           }}
         >
           <Icon name={downloaded ? "check" : "download"} />

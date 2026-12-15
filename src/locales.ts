@@ -578,6 +578,20 @@ const en: Record<string, string> = {
   "去导入成绩": "Import scores",
   "正在生成 B50 海报…": "Generating B50 poster…",
   "B50 海报生成失败，请重试。": "Failed to generate B50 poster. Please retry.",
+  "仅看可涨分": "Rating gain only",
+  "仅看打到 SSS+ 能净涨 B50 Rating 的谱面": "Only show charts that increase B50 Rating at SSS+",
+  "打到 SSS+ 预计净涨 +{gain} Rt": "Estimated +{gain} net Rating at SSS+",
+  "玩家昵称（选填）": "Player name (optional)",
+  "默认显示 2027 预估成绩卡": "Defaults to 2027 B50 Card",
+  "海报风格": "Poster theme",
+  "清新抹茶": "Matcha Light",
+  "黑胶暗夜": "Vinyl Dark",
+  "发现 {count} 首临门一脚谱面（差一点 SSS+ 或 AP+1）": "Found {count} near-miss charts (close to SSS+ or AP+1)",
+  "一键加入练曲清单": "Add all to practice list",
+  "临门一脚 ({count})": "Near-miss ({count})",
+  "一键将差一点 SSS+ 或 AP+1 的高涨分谱面加入推荐清单": "Add high-gain charts close to SSS+ or AP+1 to your list",
+  "目标 SSS+（+{gain} Rt）": "Target SSS+ (+{gain} Rt)",
+  "目标 AP+1（+{gain} Rt）": "Target AP+1 (+{gain} Rt)",
 };
 
 const ja: Record<string, string> = {
@@ -971,6 +985,20 @@ const ja: Record<string, string> = {
   "去导入成绩": "スコアを取り込む",
   "正在生成 B50 海报…": "B50 画像を生成中…",
   "B50 海报生成失败，请重试。": "B50 画像の生成に失敗しました。再試行してください。",
+  "仅看可涨分": "レート上昇譜面のみ",
+  "仅看打到 SSS+ 能净涨 B50 Rating 的谱面": "SSS+ 到達で B50 レートが上がる譜面のみ表示",
+  "打到 SSS+ 预计净涨 +{gain} Rt": "SSS+ で予想 +{gain} Rt 上昇",
+  "玩家昵称（选填）": "プレイヤー名（任意）",
+  "默认显示 2027 预估成绩卡": "未入力時は 2027 予想カード",
+  "海报风格": "画像テーマ",
+  "清新抹茶": "抹茶ライト",
+  "黑胶暗夜": "バイナルダーク",
+  "发现 {count} 首临门一脚谱面（差一点 SSS+ 或 AP+1）": "あと一歩の譜面が {count} 件あります（SSS+・AP+1 圏内）",
+  "一键加入练曲清单": "練習リストに一括追加",
+  "临门一脚 ({count})": "あと一歩 ({count})",
+  "一键将差一点 SSS+ 或 AP+1 的高涨分谱面加入推荐清单": "SSS+ や AP+1 まであと少しの稼ぎ譜面をリストに追加",
+  "目标 SSS+（+{gain} Rt）": "目標 SSS+（+{gain} Rt）",
+  "目标 AP+1（+{gain} Rt）": "目標 AP+1（+{gain} Rt）",
 };
 
 export const messages: Record<Locale, Record<string, string>> = { zh: {}, en, ja };

@@ -1,9 +1,9 @@
 import { loadJackets } from "./jackets";
 import { chartStyle } from "./chartTheme";
-import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { trackEvent } from "./analytics";
-import { computeB50 } from "./b50";
+import { computeB50, computeRatingGain, findNearMissCharts } from "./b50";
 import { b15Versions, catalogEntries, difficulties, displayTitle, levelRank, loadCatalog, matchesQuery, queryTokens, regions, sortCharts, statuses, types } from "./catalog";
 import type { Catalog, ChartEntry, ChartType, Region, SortMode } from "./catalog";
 import { MAX_TAGS, mergeScores, moveChart, moveChartToIndex, normalizeTags, removeChart, toggleChart } from "./collection";
@@ -93,7 +93,7 @@ const dateFormat = new Intl.DateTimeFormat(localeMeta[locale].numberLocale, {
 const playlistOrder = new Map(playlistIds.map((id) => [
   id, new Map(playlists[id].picks.map((pick, index) => [JSON.stringify([playlists[id].region, pick.id, pick.type, pick.index]), index])),
 ]));
-const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", b15Only: false, difficulty: "", type: "", levels: [] as string[], includeInactive: false, sort: "" as SortMode | "" };
+const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", b15Only: false, gainOnly: false, difficulty: "", type: "", levels: [] as string[], includeInactive: false, sort: "" as SortMode | "" };
 
 function initialRegion(): Region {
   return new URLSearchParams(location.search).get("region") === "jp" ? "jp" : "cn";
@@ -127,6 +127,7 @@ function initialFilters(): typeof emptyFilters {
     query: params.get("q")?.slice(0, 160) ?? "",
     version: params.get("version")?.slice(0, 64) ?? "",
     b15Only: params.get("b15") === "1",
+    gainOnly: params.get("gain") === "1",
     levels,
     type: type === "dx" || type === "standard" || type === "utage" || type === "utage2p" ? type : "",
     difficulty: difficulties.find((value) => value === difficulty) ?? "",
@@ -135,11 +136,12 @@ function initialFilters(): typeof emptyFilters {
   };
 }
 
-function ChartCard({ entry, checked, isB15, score, onToggle }: {
+function ChartCard({ entry, checked, isB15, score, ratingGain, onToggle }: {
   entry: ChartEntry;
   checked: boolean;
   isB15: boolean;
   score?: ScoreSnapshot;
+  ratingGain: number;
   onToggle: () => void;
 }) {
   const title = displayTitle(entry.title);
@@ -177,6 +179,11 @@ function ChartCard({ entry, checked, isB15, score, onToggle }: {
             {score.achievement.toFixed(4)}%{fc ? ` ${fc}` : ""}{rating !== null ? ` · ${rating}` : ""}
           </span>
         )}
+        {ratingGain > 0 && (
+          <span className="gain-badge" title={t("打到 SSS+ 预计净涨 +{gain} Rt", { gain: ratingGain })}>
+            +{ratingGain} Rt
+          </span>
+        )}
       </div>
     </article>
   );
@@ -195,9 +202,10 @@ export function App() {
   const [removedStack, setRemovedStack] = useState<Array<{ owner: string; entry: CollectionEntry; index: number; manualOrder: boolean }>>([]);
   const orderSnapshotRef = useRef<{ owner: string; keys: string[] } | null>(null);
   const { collection, setCollection, storageOk } = cloud;
-  const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(
-    () => new URLSearchParams(location.search).get("panel") === "import" ? "import" : null,
-  );
+  const [drawerMode, setDrawerMode] = useState<DrawerMode | null>(() => {
+    const panel = new URLSearchParams(location.search).get("panel");
+    return panel === "import" ? "import" : panel === "b50" ? "b50" : null;
+  });
   const [LazyDrawer, setLazyDrawer] = useState(createLazyDrawer);
   const [drawerRetryKey, setDrawerRetryKey] = useState(0);
   function retryDrawer() {
@@ -308,6 +316,8 @@ export function App() {
   const b15List = useMemo(() => catalog ? b15Versions(catalog) : [], [catalog]);
   const b15Set = useMemo(() => new Set(b15List), [b15List]);
   const b50Summary = useMemo(() => computeB50(entries, collection.scores, b15List), [entries, collection.scores, b15List]);
+  const hasB50Scores = b50Summary.b35.length > 0 || b50Summary.b15.length > 0;
+  const nearMiss = useMemo(() => hasB50Scores ? findNearMissCharts(entries, collection.scores, b50Summary) : [], [hasB50Scores, entries, collection.scores, b50Summary]);
   const defaultSort: SortMode = filters.playlist ? "playlist" : "level-desc";
   const effectiveSort: SortMode = (
     ((filters.sort === "rating-desc" || filters.sort === "score-desc" || filters.sort === "score-asc") && !hasRegionScores)
@@ -315,28 +325,33 @@ export function App() {
     || !filters.sort
   ) ? defaultSort : filters.sort;
 
+  const deferredQuery = useDeferredValue(filters.query);
   const activeSelection = genre === selectedGenre ? selectedKeys : null;
   const filtered = useMemo(() => {
-    const tokens = queryTokens(filters.query);
+    const tokens = queryTokens(deferredQuery);
     const order = filters.playlist ? playlistOrder.get(filters.playlist) : undefined;
-    const results = entries.filter((entry) => (
-      (filters.includeInactive || entry.status === "active")
-      && (!order || order.has(entry.key))
-      && (!filters.song || entry.songId === filters.song)
-      && (genre === allGenres || (genre === selectedGenre ? activeSelection?.has(entry.key) : entry.genre === genre))
-      && (!tokens.length || matchesQuery(entry, tokens))
-      && (!filters.version || entry.version === filters.version)
-      && (!filters.b15Only || (entry.version !== null && b15Set.has(entry.version)))
-      && (!filters.difficulty || entry.difficulty === filters.difficulty)
-      && (!filters.type || entry.type === filters.type)
-      && (!filters.levels.length || (entry.level !== null && filters.levels.includes(entry.level)))
-    ));
+    const results = entries.filter((entry) => {
+      const isB15 = entry.version !== null && b15Set.has(entry.version);
+      return (
+        (filters.includeInactive || entry.status === "active")
+        && (!order || order.has(entry.key))
+        && (!filters.song || entry.songId === filters.song)
+        && (genre === allGenres || (genre === selectedGenre ? activeSelection?.has(entry.key) : entry.genre === genre))
+        && (!tokens.length || matchesQuery(entry, tokens))
+        && (!filters.version || entry.version === filters.version)
+        && (!filters.b15Only || isB15)
+        && (!filters.gainOnly || !hasB50Scores || computeRatingGain(entry, collection.scores[entry.key], b50Summary, isB15) > 0)
+        && (!filters.difficulty || entry.difficulty === filters.difficulty)
+        && (!filters.type || entry.type === filters.type)
+        && (!filters.levels.length || (entry.level !== null && filters.levels.includes(entry.level)))
+      );
+    });
     return sortCharts(results, effectiveSort, {
       playlistOrder: order,
       scores: collection.scores,
       versionOrder,
     });
-  }, [entries, filters, genre, activeSelection, effectiveSort, collection.scores, versionOrder, b15Set]);
+  }, [entries, deferredQuery, filters.includeInactive, filters.playlist, filters.song, filters.version, filters.b15Only, filters.gainOnly, filters.difficulty, filters.type, filters.levels, genre, activeSelection, effectiveSort, collection.scores, versionOrder, b15Set, hasB50Scores, b50Summary]);
 
   const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, lastPage);
@@ -346,7 +361,7 @@ export function App() {
   const heading = genre === allGenres
     ? filters.playlist ? playlistTitle(filters.playlist, locale) : copy.heading
     : genre === selectedGenre ? t("已选谱面") : genre;
-  const canReset = genre !== allGenres || filters.includeInactive || filters.b15Only || filters.query || filters.levels.length
+  const canReset = genre !== allGenres || filters.includeInactive || filters.b15Only || filters.gainOnly || filters.query || filters.levels.length
     || filters.type || filters.difficulty || filters.version || filters.playlist || filters.song || Boolean(filters.sort);
   const selectedInRegion = collection.entries.filter((entry) => entry.region === region).length;
 
@@ -381,6 +396,29 @@ export function App() {
     else if (mode === "account") trackEvent("account_panel_open");
   }
 
+  function addNearMissToList() {
+    if (!nearMiss.length) return;
+    setCollection((current) => {
+      let next = current;
+      const existingKeys = new Set(current.entries.map((item) => item.key));
+      for (const item of nearMiss) {
+        if (existingKeys.has(item.entry.key)) continue;
+        next = toggleChart(next, item.entry, true);
+        const note = item.kind === "ap"
+          ? t("目标 AP+1（+{gain} Rt）", { gain: item.gain })
+          : t("目标 SSS+（+{gain} Rt）", { gain: item.gain });
+        next = {
+          ...next,
+          entries: next.entries.map((entry) => entry.key === item.entry.key && !entry.comment ? { ...entry, comment: note } : entry),
+        };
+        existingKeys.add(item.entry.key);
+      }
+      return next;
+    });
+    trackEvent("nearmiss_add_all", { region, count: nearMiss.length });
+    setDrawerMode("entries");
+  }
+
   function changePage(value: number) {
     setPage(value);
     requestAnimationFrame(() => {
@@ -410,6 +448,7 @@ export function App() {
     if (filters.query.trim()) params.set("q", filters.query.trim());
     if (filters.version) params.set("version", filters.version);
     if (filters.b15Only) params.set("b15", "1");
+    if (filters.gainOnly) params.set("gain", "1");
     if (filters.difficulty) params.set("difficulty", filters.difficulty);
     if (filters.type) params.set("type", filters.type);
     if (filters.levels.length) params.set("levels", filters.levels.join(","));
@@ -515,6 +554,7 @@ export function App() {
     if (filters.query.trim()) chips.push({ id: "query", label: `“${filters.query.trim()}”`, clear: () => updateFilters({ query: "" }) });
     if (filters.version) chips.push({ id: "version", label: filters.version, clear: () => updateFilters({ version: "" }) });
     if (filters.b15Only) chips.push({ id: "b15", label: t("仅看 B15 新歌"), clear: () => updateFilters({ b15Only: false }) });
+    if (filters.gainOnly) chips.push({ id: "gain", label: t("仅看可涨分"), clear: () => updateFilters({ gainOnly: false }) });
     if (filters.type) chips.push({ id: "type", label: t(types[filters.type as ChartType]), clear: () => updateFilters({ type: "" }) });
     if (filters.difficulty) chips.push({ id: "difficulty", label: filters.difficulty, clear: () => updateFilters({ difficulty: "" }) });
     for (const level of filters.levels) {
@@ -749,6 +789,17 @@ export function App() {
                       {t("仅看 B15 新歌")}
                     </button>
                   )}
+                  {hasB50Scores && (
+                    <button
+                      type="button"
+                      className="b15-toggle"
+                      aria-pressed={filters.gainOnly}
+                      title={t("仅看打到 SSS+ 能净涨 B50 Rating 的谱面")}
+                      onClick={() => updateFilters({ gainOnly: !filters.gainOnly })}
+                    >
+                      {t("仅看可涨分")}
+                    </button>
+                  )}
                   <label className="status-filter extra-filter">
                     <input type="checkbox" checked={filters.includeInactive}
                       onChange={(event) => updateFilters({ includeInactive: event.target.checked })} />
@@ -780,7 +831,7 @@ export function App() {
                   ))}
                 </div>
               )}
-              {hasRegionScores && (
+              {hasB50Scores && (
                 <section className="b50-banner" aria-label={t("2027 B50 预估")}>
                   <div className="b50-banner-metrics">
                     <span className="b50-banner-total">
@@ -791,13 +842,23 @@ export function App() {
                     <span className="b50-banner-chip b15">B15 {b50Summary.b15Total}{b50Summary.b15Floor !== null ? ` · ${t("地板 {rt}", { rt: b50Summary.b15Floor })}` : ` (${b50Summary.b15.length}/15)`}</span>
                     {b50Summary.apCount > 0 && <span className="b50-banner-chip ap">AP+1 ×{b50Summary.apCount}</span>}
                   </div>
-                  <button
-                    type="button"
-                    className="button primary b50-poster-btn"
-                    onPointerEnter={prefetchDrawer}
-                    onFocus={prefetchDrawer}
-                    onClick={() => openDrawer("b50")}
-                  ><Icon name="photo" size={14}/>{t("查看 B50 海报")}</button>
+                  <div className="b50-banner-actions">
+                    {nearMiss.length > 0 && (
+                      <button
+                        type="button"
+                        className="button b50-poster-btn"
+                        title={t("一键将差一点 SSS+ 或 AP+1 的高涨分谱面加入推荐清单")}
+                        onClick={() => addNearMissToList()}
+                      >{t("临门一脚 ({count})", { count: nearMiss.length })}</button>
+                    )}
+                    <button
+                      type="button"
+                      className="button primary b50-poster-btn"
+                      onPointerEnter={prefetchDrawer}
+                      onFocus={prefetchDrawer}
+                      onClick={() => openDrawer("b50")}
+                    ><Icon name="photo" size={14}/>{t("查看 B50 海报")}</button>
+                  </div>
                 </section>
               )}
               <div className="results-bar">
@@ -829,8 +890,13 @@ export function App() {
               </div>
               {listed.length ? (
                 <div className="chart-grid" key={region}>
-                  {listed.map((entry) => <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} isB15={entry.version !== null && b15Set.has(entry.version)} score={collection.scores[entry.key]}
-                    onToggle={() => handleToggleChart(entry)} />)}
+                  {listed.map((entry) => {
+                    const isB15 = entry.version !== null && b15Set.has(entry.version);
+                    const score = collection.scores[entry.key];
+                    const ratingGain = hasB50Scores ? computeRatingGain(entry, score, b50Summary, isB15) : 0;
+                    return <ChartCard key={entry.key} entry={entry} checked={selectedKeys.has(entry.key)} isB15={isB15} score={score} ratingGain={ratingGain}
+                      onToggle={() => handleToggleChart(entry)} />;
+                  })}
                 </div>
               ) : (
                 <div className="notice empty-state">
@@ -1001,7 +1067,7 @@ export function App() {
         <DrawerErrorBoundary key={drawerRetryKey} onRetry={retryDrawer} onClose={() => setDrawerMode(null)}>
           <Suspense fallback={<DrawerFallback onClose={() => setDrawerMode(null)} />}>
             <LazyDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
-              b50={b50Summary} dataVersion={catalog?.dataVersion}
+              b50={b50Summary} nearMiss={nearMiss} onAddNearMiss={addNearMissToList} dataVersion={catalog?.dataVersion}
               cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
               onImport={(scores) => setCollection((current) => {
                 const combined = mergeScores(current.scores, scores);
