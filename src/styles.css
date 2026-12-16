@@ -299,7 +299,8 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   color: var(--accent-strong);
   background: #ffe7a0;
 }
-.filter-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.filter-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 14px; min-height: 28px; }
+.filter-bottom-end { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
 .status-filter { display: inline-flex; align-items: center; gap: 8px; color: #486b61; font-size: 12px; cursor: pointer; }
 .status-filter input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
 .text-button { background: transparent; color: var(--accent-strong); border: 0; padding: 4px; white-space: nowrap; }

@@ -237,7 +237,6 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
 }
 .chart-tag[aria-pressed="true"] {
   box-shadow:0 0 0 1.5px currentColor;
-  font-weight:800;
 }
 .chart-tag-more {
   display:inline-flex;
@@ -543,7 +542,7 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
 }
 .level-options { flex:1; align-items:center; }
 .level-options .level-button { font-size:13px; min-height:34px; min-width:44px; font-weight:700; border-radius:8px; }
-.level-button[aria-pressed=true] { background:#0b6956; box-shadow:inset 0 -3px #064939; font-weight:800; }
+.level-button[aria-pressed=true] { background:#0b6956; box-shadow:inset 0 -3px #064939; }
 .level-disclosure,.level-clear {
   border:none; background:transparent; display:inline-flex; align-items:center; justify-content:center;
   gap:4px; color:var(--accent-strong); font-weight:650; font-size:12px; padding:5px 8px; min-height:34px; border-radius:8px;

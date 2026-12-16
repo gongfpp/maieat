@@ -4,8 +4,9 @@ import type { ChartEntry, Region } from "./catalog";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { Icon } from "./Icon";
 import { Jacket } from "./Jacket";
-import { t } from "./i18n";
+import { locale, localeMeta, t } from "./i18n";
 import type { PosterImage } from "./poster";
+import { siteUrl } from "./site";
 
 interface SampleSpec {
   songId: string;
@@ -107,6 +108,7 @@ export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: 
       .then(({ createPoster }) => createPoster(region, sampleEntries, controller.signal, {
         title: t("推荐你吃这些歌！"),
         scores: sampleScores,
+        qrUrl: new URL(`${localeMeta[locale].homePath}?playlist=eat13plus`, siteUrl).href,
       }))
       .then((poster) => {
         if (controller.signal.aborted) return;

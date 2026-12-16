@@ -305,7 +305,7 @@ export class MaiPickApi extends DurableObject {
     }
     if (method === "POST" && path === "/api/shares") {
       const input = await body(request, 6 * 1024 * 1024);
-      this.rateLimit(request, "share", 10);
+      this.rateLimit(request, "share", 30);
       return publishShare(db, request, accountId, this.env.SHARE_ORIGIN, input);
     }
     if (method === "GET" && path === "/api/shares") {

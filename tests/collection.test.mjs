@@ -614,3 +614,42 @@ test("grouped short exports wrap long notes, retain tags and hide excluded score
   assert.doesNotMatch(text, /99\.4567/);
   assert.match(text, /maieat\.gongfpp\.com/);
 });
+
+test("filter-bottom controls do not shift when toggled and poster QR opens shared list", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await p.setViewportSize({ width: 1280, height: 800 });
+
+  // Clicking "显示历史、下架、停用与未配信谱面" must not shift its own position
+  const inactiveLabel = p.locator(".status-filter").filter({ hasText: "显示历史、下架、停用与未配信谱面" });
+  const beforeBox = await inactiveLabel.boundingBox();
+  await inactiveLabel.locator("input").check();
+  await p.locator(".clear-filters").waitFor();
+  const afterBox = await inactiveLabel.boundingBox();
+  assert.ok(Math.abs(afterBox.x - beforeBox.x) < 1, `status-filter shifted horizontally: ${beforeBox.x} -> ${afterBox.x}`);
+  assert.ok(Math.abs(afterBox.y - beforeBox.y) < 1, `status-filter shifted vertically: ${beforeBox.y} -> ${afterBox.y}`);
+
+  // Clicking "仅看 B15 新歌" must not shift either itself or the inactive checkbox
+  const b15Btn = p.locator(".b15-toggle").first();
+  const b15Before = await b15Btn.boundingBox();
+  await b15Btn.click();
+  const b15After = await b15Btn.boundingBox();
+  const afterB15Box = await inactiveLabel.boundingBox();
+  assert.ok(Math.abs(b15After.x - b15Before.x) < 1, `b15-toggle shifted: ${b15Before.x} -> ${b15After.x}`);
+  assert.ok(Math.abs(afterB15Box.x - beforeBox.x) < 1, `status-filter shifted on b15 toggle: ${beforeBox.x} -> ${afterB15Box.x}`);
+
+  // Clear filters, pick 2 charts, generate poster with QR code, and verify the cached /s/<token> opens the list
+  await button(p, "清空筛选");
+  await pick(p, 0);
+  await pick(p, 1);
+  await button(p, "生成推荐图");
+  await p.waitForSelector(".viewer[aria-busy=false] .poster-preview");
+  const qrUrls = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem("maipick.poster-qr.v1") || "{}")));
+  assert.equal(qrUrls.length, 1);
+  assert.match(qrUrls[0], /\/s\/[A-Za-z0-9_-]{43}/);
+
+  const sharePage = await ctx.newPage();
+  await sharePage.goto(qrUrls[0]);
+  await sharePage.locator(".shared-card").first().waitFor();
+  assert.equal(await sharePage.locator(".shared-card").count(), 2);
+});

@@ -34,6 +34,8 @@ const { computeB50, ratingPlate } = await import("../src/b50.ts");
 const { mergeScores } = await import("../src/collection.ts");
 const { matchScores } = await import("../src/scoreImport.ts");
 const { cleanCollection } = await import("../server/validation.mjs");
+const { encodeQr } = await import("../src/qrcode.ts");
+const { siteUrl } = await import("../src/site.ts");
 
 test("2027 rating: AP / AP+ grants +1 DX Rating and targetRatings exposes ap/sssPlus/sss", () => {
   assert.equal(chartRating(14.0, 100.5), 315);
@@ -229,4 +231,17 @@ test("Chinese search: matches merged aliases and folds Japanese/Traditional kanj
   assert.ok(searchTitles("太阳系迪斯科").has("太陽系デスコ"), "searching 太阳系迪斯科 should find 太陽系デスコ");
   assert.ok(searchTitles("人偶审判").has("Doll Judgment"), "searching 人偶审判 should find Doll Judgment");
   assert.ok(searchTitles("脑浆").has("脳漿炸裂ガール"), "searching 脑浆 should fold 脳漿 to 脑浆");
+});
+
+test("qrcode: encodes share URL into valid ISO/IEC 18004 matrix with finder patterns", () => {
+  const url = new URL(`/s/${"A".repeat(43)}`, siteUrl).href;
+  const qr = encodeQr(url);
+  assert.equal(qr.size, 37); // Version 5 (71 bytes at ECC-M)
+  assert.equal(qr.modules.length, 37 * 37);
+  const at = (r, c) => qr.modules[r * qr.size + c];
+  for (const [r0, c0] of [[0, 0], [0, qr.size - 7], [qr.size - 7, 0]]) {
+    assert.equal(at(r0, c0), 1);
+    assert.equal(at(r0 + 3, c0 + 3), 1);
+    assert.equal(at(r0 + 1, c0 + 1), 0);
+  }
 });

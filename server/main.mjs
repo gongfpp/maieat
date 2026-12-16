@@ -215,7 +215,7 @@ async function api(req, res, path) {
     return json(res, 200, { shares });
   }
   if (path === "/api/shares" && method === "POST") {
-    rateLimit(req, "share", 10);
+    rateLimit(req, "share", 30);
     const entries = cleanEntries((await body(req)).entries);
     if (entries.length === 0) throw new RequestError(400, "请先选谱。");
     let [accountId, guestHash] = owner(req, account);

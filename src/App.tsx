@@ -922,15 +922,19 @@ export function App() {
                       onChange={(event) => updateFilters({ includeInactive: event.target.checked })} />
                     {t("显示历史、下架、停用与未配信谱面")}
                   </label>
-                  {scoreSortDisabled && <button className="text-button import-shortcut" onClick={() => openDrawer("import")}>
-                    <Icon name="upload" size={14}/>{t("导入成绩，解锁排序")}
-                  </button>}
-                  {canReset ? (
-                    <button type="button" className="text-button clear-filters" onClick={() => {
-                      updateFilters(emptyFilters);
-                      selectGenre(allGenres);
-                    }}>{t("清空筛选")}</button>
-                  ) : null}
+                  {(canReset || scoreSortDisabled) && (
+                    <div className="filter-bottom-end">
+                      {canReset ? (
+                        <button type="button" className="text-button clear-filters" onClick={() => {
+                          updateFilters(emptyFilters);
+                          selectGenre(allGenres);
+                        }}>{t("清空筛选")}</button>
+                      ) : null}
+                      {scoreSortDisabled && <button className="text-button import-shortcut" onClick={() => openDrawer("import")}>
+                        <Icon name="upload" size={14}/>{t("导入成绩，解锁排序")}
+                      </button>}
+                    </div>
+                  )}
                   {expanded && (
                     <button type="button" className="button primary mobile-filter-cta" onClick={() => setExpanded(false)}>
                       {filtered.length === 1 ? t("查看 1 张谱面") : t("查看 {count} 张谱面", { count: number.format(filtered.length) })}

@@ -8,6 +8,7 @@ import { jacketUrl } from "./jackets";
 import { canvasToPngBlob, encodePng, MAX_SINGLE_CANVAS_PIXELS } from "./png";
 import type { PosterImage } from "./poster";
 import { face, lines, loadJacketCached, rounded, splitGraphemes, strokeRounded, wrap } from "./posterDrawing";
+import { drawQrCode } from "./qrcode";
 import { achievementRank, chartRating, fcLabel, targetRatings } from "./rating";
 import { checkMark, vinyl } from "./record";
 import { posterDomain, siteName } from "./site";
@@ -112,6 +113,7 @@ export async function createSleeve(
   scores: Record<string, ScoreSnapshot> | undefined, summary: string[],
   groups: [string, CollectionEntry[]][] | undefined, signal: AbortSignal,
   tagsByKey?: Record<string, number[]>,
+  qrUrl?: string,
 ): Promise<PosterImage> {
   const theme = themes[region];
   const single = entries.length === 1;
@@ -347,8 +349,36 @@ export async function createSleeve(
     }
   } else entries.forEach(track);
 
-  const height = cursor + 64;
+  const height = cursor + (qrUrl ? 116 : 64);
   function footer() {
+    if (qrUrl) {
+      const qrSize = 84;
+      const qrX = end - qrSize;
+      const qrY = cursor + 16;
+      drawQrCode(ctx, qrUrl, qrX, qrY, qrSize, { radius: 7 });
+
+      const maxLeftW = qrX - inset - 16;
+      ctx.font = `800 17px ${face}`;
+      ctx.fillStyle = paper;
+      ctx.textAlign = "left";
+      ctx.fillText(t("扫码查看推荐歌单"), inset, cursor + 44, maxLeftW);
+
+      ctx.font = `bold 14.5px ${mono}`;
+      ctx.fillStyle = theme.accent;
+      ctx.fillText(posterDomain, inset, cursor + 68, maxLeftW);
+
+      const credit = t("由 {site} 生成", { site: siteName });
+      ctx.font = `650 13px ${face}`;
+      ctx.fillStyle = theme.light;
+      if (mascot) {
+        const stamp = 20;
+        ctx.drawImage(mascot, inset, cursor + 78, stamp, stamp);
+        ctx.fillText(credit, inset + stamp + 6, cursor + 93, maxLeftW - stamp - 6);
+      } else {
+        ctx.fillText(credit, inset, cursor + 93, maxLeftW);
+      }
+      return;
+    }
     ctx.font = `bold 16px ${mono}`;
     ctx.fillStyle = theme.light;
     ctx.fillText(posterDomain, inset, cursor + 37);

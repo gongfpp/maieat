@@ -9,6 +9,7 @@ import type { Collection, CollectionEntry } from "./collection";
 import { t } from "./i18n";
 import type { PosterImage } from "./poster";
 import { chartRating } from "./rating";
+import { ensurePosterShareUrl } from "./sharing";
 import { siteName } from "./site";
 
 interface Preview extends PosterImage { url: string; request: object }
@@ -125,6 +126,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
   const [includeScores, setIncludeScores] = useOption("scores", true);
   const [groupByLevel, setGroupByLevel] = useOption("group", false);
   const [showChartTags, setShowChartTags] = useOption("chartTags", true);
+  const [includeQr, setIncludeQr] = useOption("qr", true);
   const [scoredOnly, setScoredOnly] = useOption("scoredOnly", false);
   const [sortMode, setSortMode] = useSortOption();
   const [downloaded, setDownloaded] = useState(false);
@@ -165,8 +167,8 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
   }, [activeGroup, scoredOnly, hasAnyScore, effectiveSort, scores]);
 
   const request = useMemo(
-    () => ({ region, preparedEntries, debouncedTitle, includeScores, groupByLevel, showChartTags, scores, tagsByKey }),
-    [region, preparedEntries, debouncedTitle, includeScores, groupByLevel, showChartTags, scores, tagsByKey],
+    () => ({ region, preparedEntries, debouncedTitle, includeScores, groupByLevel, showChartTags, includeQr, scores, tagsByKey }),
+    [region, preparedEntries, debouncedTitle, includeScores, groupByLevel, showChartTags, includeQr, scores, tagsByKey],
   );
   const preview = region && previews[region];
   const poster = preview?.request === request && debouncedTitle === effectiveTitle ? preview : undefined;
@@ -213,12 +215,16 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
     setCopied(false);
     setFailed((current) => current.filter((item) => item !== region));
     setPreviewHidden(false);
-    void import("./poster").then(({ createPoster }) => createPoster(region, preparedEntries, controller.signal, {
+    void Promise.all([
+      import("./poster"),
+      includeQr ? ensurePosterShareUrl(preparedEntries) : Promise.resolve(undefined),
+    ]).then(([{ createPoster }, qrUrl]) => createPoster(region, preparedEntries, controller.signal, {
       title: debouncedTitle,
       scores: includeScores ? scores : undefined,
       groupByLevel,
       tagsByKey,
       showChartTags,
+      qrUrl,
     })).then((generated) => {
       if (controller.signal.aborted) return;
       const url = URL.createObjectURL(generated.file);
@@ -352,6 +358,14 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
             {t("显示谱面社区标签")}
           </label>
         )}
+        <label className="status-filter poster-score-toggle">
+          <input
+            type="checkbox"
+            checked={includeQr}
+            onChange={(event) => setIncludeQr(event.target.checked)}
+          />
+          {t("附带歌单二维码（扫码查看清单）")}
+        </label>
         {hasAnyScore && (
           <label className="status-filter poster-score-toggle">
             <input

@@ -1,4 +1,5 @@
 import { getBlurredBackdrop, face, lines, loadJacketCached, rounded, roundRectPath, strokeRounded, wrap } from "./posterDrawing";
+import { drawQrCode } from "./qrcode";
 import { checkMark } from "./record";
 import { createSleeve } from "./sleeve";
 import { chartTagById, chartTagGroups, sortChartTagIds } from "./chartTags";
@@ -160,6 +161,7 @@ export interface PosterOptions {
   groupByLevel?: boolean;
   tagsByKey?: Record<string, number[]>;
   showChartTags?: boolean;
+  qrUrl?: string;
 }
 
 export interface PosterImage {
@@ -591,6 +593,7 @@ export async function createPoster(
   const scores = resolved.scores;
   const groupByLevel = Boolean(resolved.groupByLevel);
   const tagsByKey = resolved.showChartTags === false ? undefined : resolved.tagsByKey;
+  const qrUrl = resolved.qrUrl?.trim() || undefined;
   const count = entries.length;
   const columns = count <= 12 ? 1 : count <= 36 ? 2 : 3;
   const baseCardWidth = columns === 1 ? 640 : columns === 2 ? 460 : 440;
@@ -602,7 +605,7 @@ export async function createPoster(
   const headerPills = buildHeaderPills(context, theme, entries, scores);
   if (count <= 5) {
     return createSleeve(context, region, entries, heading, scores, headerPills.map(p => p.text),
-      groupByLevel ? levelGroups(entries) : undefined, signal, tagsByKey);
+      groupByLevel ? levelGroups(entries) : undefined, signal, tagsByKey, qrUrl);
   }
   const pillsTotalWidth = headerPills.reduce((sum, pill) => sum + pill.width, 0) + Math.max(0, headerPills.length - 1) * 8;
   const stackHeaderPills = headerPills.length > 0 && (columns === 1 || innerWidth - 92 - pillsTotalWidth - 20 < 280);
@@ -662,7 +665,7 @@ export async function createPoster(
   } else {
     cardsBottom = placeMasonry(entries, cursorY, columns, baseCardWidth);
   }
-  const footerHeight = 64;
+  const footerHeight = qrUrl ? 124 : 64;
   const height = cardsBottom + footerHeight;
 
   // 一次性并行预加载所有封面图与吉祥物（并复用跨渲染缓存），消除旧版按 256px 分带串行等待网络/解码的瓶颈
@@ -775,20 +778,51 @@ export async function createPoster(
       targetCtx.stroke();
 
       const footerText = `${posterDomain} · ${t("由 {site} 生成", { site: siteName })}`;
-      targetCtx.font = `650 14.5px ${face}`;
-      targetCtx.fillStyle = theme.footerInk;
-      if (mascotImg) {
-        const textW = targetCtx.measureText(footerText).width;
-        const stamp = 28;
-        const totalW = stamp + 8 + textW;
-        const startX = (width - totalW) / 2;
-        targetCtx.drawImage(mascotImg, startX, footerLineY + 9, stamp, stamp);
-        targetCtx.textAlign = "left";
-        targetCtx.fillText(footerText, startX + stamp + 8, footerLineY + 28);
+      if (qrUrl) {
+        const qrSize = 86;
+        const qrX = width - margin - qrSize;
+        const qrY = footerLineY + 12;
+        drawQrCode(targetCtx, qrUrl, qrX, qrY, qrSize, { radius: 8, border: theme.footerBorder });
+
+        const leftX = margin;
+        const textMaxW = qrX - leftX - 18;
+        if (mascotImg) {
+          const stamp = 38;
+          targetCtx.drawImage(mascotImg, leftX, footerLineY + 35, stamp, stamp);
+          const copyX = leftX + stamp + 12;
+          const copyW = Math.max(120, textMaxW - stamp - 12);
+          targetCtx.font = `750 16px ${face}`;
+          targetCtx.fillStyle = "#f2fbf8";
+          targetCtx.textAlign = "left";
+          targetCtx.fillText(t("扫码在 maieat 查看完整歌单与推荐理由"), copyX, footerLineY + 51, copyW);
+          targetCtx.font = `650 13.5px ${face}`;
+          targetCtx.fillStyle = theme.footerInk;
+          targetCtx.fillText(footerText, copyX, footerLineY + 73, copyW);
+        } else {
+          targetCtx.font = `750 16px ${face}`;
+          targetCtx.fillStyle = "#f2fbf8";
+          targetCtx.textAlign = "left";
+          targetCtx.fillText(t("扫码在 maieat 查看完整歌单与推荐理由"), leftX, footerLineY + 51, textMaxW);
+          targetCtx.font = `650 13.5px ${face}`;
+          targetCtx.fillStyle = theme.footerInk;
+          targetCtx.fillText(footerText, leftX, footerLineY + 73, textMaxW);
+        }
       } else {
-        targetCtx.textAlign = "center";
-        targetCtx.fillText(footerText, width / 2, footerLineY + 28);
-        targetCtx.textAlign = "left";
+        targetCtx.font = `650 14.5px ${face}`;
+        targetCtx.fillStyle = theme.footerInk;
+        if (mascotImg) {
+          const textW = targetCtx.measureText(footerText).width;
+          const stamp = 28;
+          const totalW = stamp + 8 + textW;
+          const startX = (width - totalW) / 2;
+          targetCtx.drawImage(mascotImg, startX, footerLineY + 9, stamp, stamp);
+          targetCtx.textAlign = "left";
+          targetCtx.fillText(footerText, startX + stamp + 8, footerLineY + 28);
+        } else {
+          targetCtx.textAlign = "center";
+          targetCtx.fillText(footerText, width / 2, footerLineY + 28);
+          targetCtx.textAlign = "left";
+        }
       }
     }
   };
