@@ -280,6 +280,28 @@ export function App() {
   const [returning] = useState(() => {
     try { return localStorage.getItem("maieat.picked") === "1"; } catch { return false; }
   });
+  const [heroPref, setHeroPref] = useState<"collapsed" | "expanded" | null>(() => {
+    try {
+      const saved = localStorage.getItem("maieat.hero.collapsed");
+      return saved === "1" ? "collapsed" : saved === "0" ? "expanded" : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isNarrow, setIsNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 940px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 940px)");
+    const sync = () => setIsNarrow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  const heroCollapsed = heroPref === "collapsed" || (heroPref === null && returning && isNarrow);
+  function toggleHeroCollapsed() {
+    const next = heroCollapsed ? "expanded" : "collapsed";
+    setHeroPref(next);
+    try { localStorage.setItem("maieat.hero.collapsed", next === "collapsed" ? "1" : "0"); } catch { /* Optional hint. */ }
+  }
   const [exampleOpen, setExampleOpen] = useState(false);
   const [qqCopied, setQqCopied] = useState(false);
   const firstSelectTracked = useRef(false);
@@ -755,9 +777,23 @@ export function App() {
           </div>
         </aside>
         <main className="content">
-          <div className={`page-heading catalog-hero${defaultView ? "" : " condensed"}`} data-returning={returning && defaultView || undefined}>
+          <div className={`page-heading catalog-hero${defaultView ? "" : " condensed"}`} data-collapsed={heroCollapsed && defaultView || undefined} data-returning={returning && defaultView && heroPref !== "expanded" || undefined}>
             <div className="hero-copy">
-              <span className="region-label"><Icon name="note" size={14}/>{t("{region}曲库", { region: t(regions[region]) })}</span>
+              <div className="hero-eyebrow">
+                <span className="region-label"><Icon name="note" size={14}/>{t("{region}曲库", { region: t(regions[region]) })}</span>
+                {defaultView && (
+                  <button
+                    type="button"
+                    className="hero-collapse-btn"
+                    aria-expanded={!heroCollapsed}
+                    aria-label={heroCollapsed ? t("展开横幅") : t("收起横幅")}
+                    onClick={toggleHeroCollapsed}
+                  >
+                    <span>{heroCollapsed ? t("展开") : t("收起")}</span>
+                    <Icon name="down" size={12}/>
+                  </button>
+                )}
+              </div>
               {/* SEO: 与 index.html 静态首屏 <h1>（copy.heading）保持一致，避免水合后主标题被截断 */}
               <h1>{defaultView ? copy.heading : heading}</h1>
               {defaultView && <p className="hero-hint">{t("选谱、写推荐理由，一键生成推荐图。")}</p>}
