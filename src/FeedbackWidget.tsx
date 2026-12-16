@@ -120,10 +120,20 @@ export function FeedbackWidget({ region, open, onClose }: { region: Region; open
             <div className="modal-content">
               <p className="modal-lead">{t("遇到问题、发现曲库/定数有误，或有功能建议都可以告诉我们。")}</p>
               <div className="feedback-qq-box">
-                <span>{t("QQ 反馈群")}：<strong>{feedbackQqGroup}</strong></span>
-                <button type="button" className="button" onClick={() => void copyQqGroup()}>
-                  {qqCopied ? t("已复制") : t("复制群号")}
-                </button>
+                <img
+                  className="feedback-qq-qr"
+                  src={`${import.meta.env.BASE_URL}qq-group-qr.webp`}
+                  width="88"
+                  height="88"
+                  alt={t("QQ 反馈群二维码")}
+                />
+                <div className="feedback-qq-info">
+                  <span>{t("QQ 反馈群")}：<strong>{feedbackQqGroup}</strong></span>
+                  <small>{t("扫码或复制群号加入，反馈更及时")}</small>
+                  <button type="button" className="button" onClick={() => void copyQqGroup()}>
+                    {qqCopied ? t("已复制") : t("复制群号")}
+                  </button>
+                </div>
               </div>
               <div className="task-panel">
                 <label className="task-note" htmlFor={categoryId}>

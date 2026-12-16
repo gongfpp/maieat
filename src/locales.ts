@@ -614,6 +614,8 @@ const en: Record<string, string> = {
   "一键将差一点 SSS+ 或 AP+1 的高涨分谱面加入推荐清单": "Add high-gain charts close to SSS+ or AP+1 to your list",
   "目标 SSS+（+{gain} Rt）": "Target SSS+ (+{gain} Rt)",
   "目标 AP+1（+{gain} Rt）": "Target AP+1 (+{gain} Rt)",
+  "QQ 反馈群二维码": "QQ feedback group QR code",
+  "扫码或复制群号加入，反馈更及时": "Scan QR or copy group ID to join",
 };
 
 const ja: Record<string, string> = {
@@ -1043,6 +1045,8 @@ const ja: Record<string, string> = {
   "一键将差一点 SSS+ 或 AP+1 的高涨分谱面加入推荐清单": "SSS+ や AP+1 まであと少しの稼ぎ譜面をリストに追加",
   "目标 SSS+（+{gain} Rt）": "目標 SSS+（+{gain} Rt）",
   "目标 AP+1（+{gain} Rt）": "目標 AP+1（+{gain} Rt）",
+  "QQ 反馈群二维码": "QQ フィードバックグループ QR コード",
+  "扫码或复制群号加入，反馈更及时": "QR コード読み取り・番号コピーで参加",
 };
 
 export const messages: Record<Locale, Record<string, string>> = { zh: {}, en, ja };

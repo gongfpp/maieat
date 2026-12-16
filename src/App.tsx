@@ -773,6 +773,14 @@ export function App() {
             >
               {feedbackQqGroup} · {qqCopied ? t("已复制") : t("复制")}
             </button>
+            <img
+              className="sidebar-qq-qr"
+              src={`${import.meta.env.BASE_URL}qq-group-qr.webp`}
+              width="124"
+              height="124"
+              loading="lazy"
+              alt={t("QQ 反馈群二维码")}
+            />
             {feedback}
           </div>
         </aside>
