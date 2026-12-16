@@ -760,10 +760,10 @@ export function App() {
               <span className="region-label"><Icon name="note" size={14}/>{t("{region}曲库", { region: t(regions[region]) })}</span>
               {/* SEO: 与 index.html 静态首屏 <h1>（copy.heading）保持一致，避免水合后主标题被截断 */}
               <h1>{defaultView ? copy.heading : heading}</h1>
-              {defaultView && !returning && <p className="hero-hint">{t("选谱、写推荐理由，一键生成推荐图。")}</p>}
+              {defaultView && <p className="hero-hint">{t("选谱、写推荐理由，一键生成推荐图。")}</p>}
             </div>
-            {defaultView && !returning && <img className="hero-mascot" src={`${import.meta.env.BASE_URL}mascot/eat.webp`} width="92" height="92" alt="" aria-hidden="true" />}
-            {defaultView && <ExamplePosterDialog compact={returning} region={region} catalog={entries} open={exampleOpen}
+            {defaultView && <img className="hero-mascot" src={`${import.meta.env.BASE_URL}mascot/eat.webp`} width="76" height="76" alt="" aria-hidden="true" />}
+            {defaultView && <ExamplePosterDialog region={region} catalog={entries} open={exampleOpen}
               onClose={() => setExampleOpen(false)} onOpen={() => {
                 setExampleOpen(true);
                 trackEvent("example_poster_open", { region });

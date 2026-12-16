@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { displayTitle } from "./catalog";
 import type { ChartEntry, Region } from "./catalog";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
-import { vinyl } from "./record";
 import { Icon } from "./Icon";
 import { Jacket } from "./Jacket";
 import { t } from "./i18n";
@@ -69,10 +69,9 @@ function buildSampleEntries(region: Region, catalog: ChartEntry[]): CollectionEn
   ));
 }
 
-export function ExamplePosterDialog({ region, catalog, compact, open, onOpen, onClose }: {
+export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: {
   region: Region;
   catalog: ChartEntry[];
-  compact: boolean;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
@@ -95,13 +94,6 @@ export function ExamplePosterDialog({ region, catalog, compact, open, onOpen, on
     return () => modal.close();
   }, [open]);
 
-  const record = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const ctx = record.current?.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, 360, 360);
-    vinyl(ctx, 180, 180, 179, region === "cn" ? "#ffda69" : "#e3c0ff");
-  }, [region, compact]);
   useEffect(() => {
     if (!open || !sampleEntries.length) {
       setPreview(null);
@@ -130,15 +122,72 @@ export function ExamplePosterDialog({ region, catalog, compact, open, onOpen, on
     };
   }, [region, sampleEntries, sampleScores, open]);
 
+  const previewItems = sampleEntries.slice(0, 2);
+
   return (
     <>
-    <button type="button" className="example-trigger" disabled={!catalog.length} onClick={onOpen}>
-      <span className="example-label"><Icon name="photo" size={15}/>{t("看成品示例")}<Icon name="arrow" size={14}/></span>
-      {!compact && <span className="cover-art" aria-hidden="true">
-        <canvas ref={record} className="record" width="360" height="360" />
-        {sampleEntries[0] && <Jacket entry={sampleEntries[0]} />}
-        <span className="glint" />
-      </span>}
+    <button
+      type="button"
+      className="example-trigger"
+      disabled={!catalog.length}
+      onClick={onOpen}
+      aria-label={`${t("看成品示例")} · ${t("推荐你吃这些歌！")}`}
+    >
+      <span className="example-label-compact">
+        <Icon name="photo" size={14}/>{t("看成品示例")}<Icon name="arrow" size={13}/>
+      </span>
+      <span className="hero-poster-card" aria-hidden="true">
+        <span className="hero-poster-head">
+          <span className="hero-poster-brand">
+            <span className="hero-poster-check">✓</span>
+            <span className="hero-poster-title">{t("推荐你吃这些歌！")}</span>
+          </span>
+          <span className="hero-poster-cta">
+            <span>{t("点击看完整示例")}</span>
+            <Icon name="arrow" size={12}/>
+          </span>
+        </span>
+        <span className="hero-poster-grid">
+          {previewItems.length > 0 ? previewItems.map((entry, idx) => {
+            const title = displayTitle(entry.title);
+            const score = sampleScores[entry.key];
+            return (
+              <span key={entry.key} className="hero-poster-item" data-difficulty={entry.difficultyIndex ?? "party"}>
+                <span className="hero-poster-top">
+                  <Jacket entry={entry} />
+                  <span className="hero-poster-meta">
+                    <span className="hero-poster-song">{title}</span>
+                    <span className="hero-poster-badges">
+                      <span className="hero-poster-diff">{entry.difficulty}</span>
+                      {entry.constant !== null && (
+                        <span className="hero-poster-const">{entry.constant.toFixed(1)}</span>
+                      )}
+                      {score && idx === 0 && (
+                        <span className="hero-poster-score">{score.achievement.toFixed(2)}% SSS+</span>
+                      )}
+                    </span>
+                  </span>
+                </span>
+                <span className="hero-poster-note">
+                  <span className="hero-poster-comment">{entry.comment}</span>
+                  {entry.tags.length > 0 && (
+                    <span className="hero-poster-tags">
+                      {entry.tags.slice(0, 2).map((tag) => (
+                        <span key={tag} className="hero-poster-tag">#{tag}</span>
+                      ))}
+                    </span>
+                  )}
+                </span>
+              </span>
+            );
+          }) : (
+            <>
+              <span className="hero-poster-item hero-poster-skeleton" />
+              <span className="hero-poster-item hero-poster-skeleton" />
+            </>
+          )}
+        </span>
+      </span>
     </button>
     {open && <dialog
       ref={dialog}
