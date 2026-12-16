@@ -1,6 +1,7 @@
 import { chartRating } from "./rating";
 import type { FullCombo } from "./rating";
 import { chartTagSearchText, sortChartTagIds } from "./chartTags";
+import { foldSearchText } from "./cjkFold";
 
 export type Region = "cn" | "jp";
 export type ChartType = "standard" | "dx" | "utage" | "utage2p";
@@ -96,7 +97,7 @@ export async function loadCatalog(region: Region, signal: AbortSignal): Promise<
 }
 
 export function normalizeQuery(value: string) {
-  return value.normalize("NFKC").toLowerCase().trim();
+  return foldSearchText(value.normalize("NFKC").toLowerCase().trim());
 }
 
 export function queryTokens(value: string) {

@@ -23,6 +23,7 @@ REGIONAL_TZ = timezone(timedelta(hours=8))
 SOURCES = {
     "lxns": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true",
     "lxnsAliases": "https://maimai.lxns.net/api/v0/maimai/alias/list",
+    "yuzuchanAliases": "https://www.yuzuchan.moe/api/maimaidx/maimaidxalias",
     "dxrating": "https://miruku.dxrating.net/api/v1/dxdata",
     "dxratingTags": "https://miruku.dxrating.net/api/v1/tags",
     "sega": "https://maimai.sega.jp/data/maimai_songs.json",
@@ -479,6 +480,29 @@ def main():
     official_additions = merge_official_jp(sega, jp_songs, previous_jp)
     attach_tags(cn_songs)
     attach_tags(jp_songs)
+    yuzuchan_rows = []
+    try:
+        yz_data, _ = fetch("yuzuchanAliases")
+        yuzuchan_rows = yz_data.get("content", []) if isinstance(yz_data, dict) else []
+    except Exception:
+        pass
+    merged_aliases = defaultdict(set)
+    for song in (*cn_songs, *jp_songs):
+        key = party_identity(song["title"])
+        for alias in song.get("aliases", []):
+            if text := optional_text(alias):
+                merged_aliases[key].add(text)
+    for row in yuzuchan_rows:
+        key = party_identity(row.get("Name", ""))
+        if not key:
+            continue
+        for alias in row.get("Alias", []):
+            if text := optional_text(alias):
+                merged_aliases[key].add(text)
+    for song in (*cn_songs, *jp_songs):
+        combined = set(song.get("aliases", [])) | merged_aliases.get(party_identity(song["title"]), set())
+        combined.discard(song["title"])
+        song["aliases"] = sorted(combined)
     snapshots = {
         "cn": {
             "sources": {"catalog": cn_source, "aliases": alias_source, "history": history_sources, "tags": tags_source},

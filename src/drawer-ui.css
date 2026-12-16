@@ -9,7 +9,7 @@
 .drawer-footer-secondary .text-button:disabled { opacity:.45; }
 .drawer-footer-primary { display:flex; gap:8px; width:100%; }
 .drawer-footer-primary .button { flex:1; min-height:42px; }
-.drawer-entries .collection-entry { padding:10px 10px 10px 14px; margin-bottom:8px; border-radius:12px; content-visibility:auto; contain-intrinsic-size:auto 86px; }
+.drawer-entries .collection-entry { padding:10px 10px 10px 14px; margin-bottom:8px; border-radius:12px; }
 .collection-entry[data-editing=true] { border-color:#73baa2; box-shadow:0 2px 8px #1659400b; }
 .entry-heading { gap:6px; }
 .entry-toggle { background:none; border:none; display:flex; align-items:center; gap:9px; padding:0; min-width:0; flex:1; text-align:left; color:inherit; }

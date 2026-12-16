@@ -29,7 +29,7 @@ registerHooks({
 globalThis.document ??= { documentElement: { lang: "zh-CN" } };
 
 const { apBonus, chartRating, fcLabel, fcRank, normalizeFc, targetRatings } = await import("../src/rating.ts");
-const { b15Versions } = await import("../src/catalog.ts");
+const { b15Versions, catalogEntries, matchesQuery, queryTokens } = await import("../src/catalog.ts");
 const { computeB50, ratingPlate } = await import("../src/b50.ts");
 const { mergeScores } = await import("../src/collection.ts");
 const { matchScores } = await import("../src/scoreImport.ts");
@@ -217,4 +217,16 @@ test("computeRatingGain & findNearMissCharts calculate net B50 gain and near-mis
   assert.equal(nearMiss.length, 2);
   assert.ok(nearMiss.some((item) => item.entry.key === entries[0].key && item.kind === "sssPlus" && item.gain === 12));
   assert.ok(nearMiss.some((item) => item.entry.key === entries[1].key && item.kind === "ap" && item.gain === 1));
+});
+
+test("Chinese search: matches merged aliases and folds Japanese/Traditional kanji to Simplified", () => {
+  const cn = JSON.parse(readFileSync(new URL("../public/catalog/cn.json", import.meta.url), "utf8"));
+  const entries = catalogEntries(cn);
+  const searchTitles = (q) => new Set(entries.filter((e) => matchesQuery(e, queryTokens(q))).map((e) => e.title));
+
+  assert.ok(searchTitles("迪斯科").has("太陽系デスコ"), "searching 迪斯科 should find 太陽系デスコ");
+  assert.ok(searchTitles("太阳系").has("太陽系デスコ"), "searching 太阳系 should find 太陽系デスコ");
+  assert.ok(searchTitles("太阳系迪斯科").has("太陽系デスコ"), "searching 太阳系迪斯科 should find 太陽系デスコ");
+  assert.ok(searchTitles("人偶审判").has("Doll Judgment"), "searching 人偶审判 should find Doll Judgment");
+  assert.ok(searchTitles("脑浆").has("脳漿炸裂ガール"), "searching 脑浆 should fold 脳漿 to 脑浆");
 });
