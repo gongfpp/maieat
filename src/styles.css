@@ -378,7 +378,7 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 .skeleton-filters { display: grid; gap: 14px; }
-.skeleton-row { display: grid; grid-template-columns: minmax(180px, 1fr) repeat(3, minmax(110px, .4fr)); gap: 8px; }
+.skeleton-row { display: grid; grid-template-columns: minmax(200px, 1.35fr) repeat(4, minmax(104px, .42fr)); gap: 8px; }
 .skeleton-input, .skeleton-select { height: 42px; border-radius: 8px; }
 .skeleton-levels { display: flex; flex-wrap: wrap; gap: 5px; }
 .skeleton-pill { width: 34px; height: 29px; }
