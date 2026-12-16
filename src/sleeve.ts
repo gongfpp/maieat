@@ -1,12 +1,13 @@
 import { displayTitle, regions, types } from "./catalog";
 import type { Region } from "./catalog";
+import { chartTagById, chartTagGroups, sortChartTagIds } from "./chartTags";
 import { difficultyColors } from "./chartTheme";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
-import { t } from "./i18n";
+import { locale, t } from "./i18n";
 import { jacketUrl } from "./jackets";
-import { encodePng } from "./png";
+import { canvasToPngBlob, encodePng, MAX_SINGLE_CANVAS_PIXELS } from "./png";
 import type { PosterImage } from "./poster";
-import { face, lines, loadJacket, rounded, splitGraphemes, strokeRounded, wrap } from "./posterDrawing";
+import { face, lines, loadJacketCached, rounded, splitGraphemes, strokeRounded, wrap } from "./posterDrawing";
 import { achievementRank, chartRating, fcLabel, targetRatings } from "./rating";
 import { checkMark, vinyl } from "./record";
 import { posterDomain, siteName } from "./site";
@@ -23,6 +24,11 @@ const themes = {
   cn: { ink: "#072422", wash: "#116855", accent: "#98f2d0", light: "#b8d8d3", label: gold },
   jp: { ink: "#191830", wash: "#56478b", accent: "#dfc8ff", light: "#d5d1ee", label: "#e3c0ff" },
 };
+const sleeveTagStyles = {
+  pattern: { bg: "rgba(56, 189, 248, 0.22)", border: "rgba(125, 211, 252, 0.48)", ink: "#bae6fd" },
+  difficulty: { bg: "rgba(129, 140, 248, 0.24)", border: "rgba(165, 180, 252, 0.50)", ink: "#c7d2fe" },
+  evaluation: { bg: "rgba(232, 121, 249, 0.22)", border: "rgba(240, 171, 252, 0.48)", ink: "#f5d0fe" },
+} as const;
 
 function star(ctx: Brush, x: number, y: number, r: number, color: string) {
   ctx.save();
@@ -52,7 +58,6 @@ function cover(ctx: Brush, size: number, x: number, y: number, entry: Collection
     const side = Math.min(image.naturalWidth, image.naturalHeight);
     ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, x, y, size, size);
   } else {
-    // A missing jacket gets a typographic sleeve, never another song's art.
     const theme = themes[entry.region];
     ctx.fillStyle = theme.wash;
     ctx.fillRect(x, y, size, size);
@@ -106,6 +111,7 @@ export async function createSleeve(
   ctx: Brush, region: Region, entries: CollectionEntry[], heading: string,
   scores: Record<string, ScoreSnapshot> | undefined, summary: string[],
   groups: [string, CollectionEntry[]][] | undefined, signal: AbortSignal,
+  tagsByKey?: Record<string, number[]>,
 ): Promise<PosterImage> {
   const theme = themes[region];
   const single = entries.length === 1;
@@ -124,7 +130,6 @@ export async function createSleeve(
   }
   const headingFont = `900 ${headlineSize}px ${face}`;
   ctx.font = headingFont;
-  // Balance wrapped headlines so a trailing word does not occupy a line on its own.
   let headline = wrap(ctx, heading, headingWidth);
   if (headline.length > 1) {
     for (let limit = headingWidth - 12; limit > headingWidth * .5; limit -= 12) {
@@ -144,8 +149,8 @@ export async function createSleeve(
   const images = new Map<string, HTMLImageElement | undefined>();
   const urls = new Set(entries.map(jacketUrl).filter((url): url is string => !!url));
   const [mascot] = await Promise.all([
-    loadJacket(`${import.meta.env.BASE_URL}mascot/eat.png`, signal),
-    ...([...urls].map(async url => images.set(url, await loadJacket(url, signal)))),
+    loadJacketCached(`${import.meta.env.BASE_URL}mascot/eat.png`, signal),
+    ...([...urls].map(async url => images.set(url, await loadJacketCached(url, signal)))),
   ]);
   signal.throwIfAborted();
 
@@ -155,7 +160,6 @@ export async function createSleeve(
     wash.addColorStop(1, theme.ink);
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, width, washHeight);
-    // A fine half-tone fades towards the headline, like the catalog masthead.
     ctx.fillStyle = "#caffdf30";
     for (let x = 300; x < width; x += 8) {
       for (let y = 5; y < Math.min(126, headerHeight, (x - 300) / 2); y += 8) {
@@ -195,6 +199,7 @@ export async function createSleeve(
   const artistFont = `500 ${single ? 19 : 16}px ${face}`;
   const noteFont = `500 ${single ? 21 : 18}px ${face}`;
   const tagsFont = `700 16px ${face}`;
+  const chartTagFont = `700 13px ${face}`;
   const noteStep = single ? 32 : 27;
   const sections: { top: number; bottom: number; paint: () => void }[] = [];
   let cursor = headerHeight;
@@ -207,13 +212,31 @@ export async function createSleeve(
     const score = scores?.[entry.key];
     const targets = targetRatings(entry.constant);
     const number = String(index + 1).padStart(2, "0");
+
+    const chartTagPills: Array<{ text: string; width: number; group: "pattern" | "difficulty" | "evaluation" }> = [];
+    const sortedTagIds = sortChartTagIds(tagsByKey?.[entry.key]);
+    if (sortedTagIds.length) {
+      ctx.font = chartTagFont;
+      let used = 0;
+      for (const id of sortedTagIds.slice(0, 4)) {
+        const def = chartTagById(id);
+        if (!def) continue;
+        const text = def[locale];
+        const pillW = Math.ceil(ctx.measureText(text).width) + 14;
+        const gapW = chartTagPills.length ? 6 : 0;
+        if (chartTagPills.length && used + gapW + pillW > textWidth) break;
+        chartTagPills.push({ text, width: pillW, group: chartTagGroups[def.groupId].key });
+        used += gapW + pillW;
+      }
+    }
+
     ctx.font = titleFont;
     const title = wrap(ctx, displayTitle(entry.title), textWidth - 68);
     ctx.font = artistFont;
     const artist = wrap(ctx, entry.artist ?? "", textWidth);
     const titleHeight = title.length * titleStep;
     const artistHeight = artist.length * (single ? 27 : 22);
-    const infoHeight = titleHeight + artistHeight + 36 + (targets ? 23 : 0) + (score ? 26 : 0);
+    const infoHeight = titleHeight + artistHeight + 36 + (chartTagPills.length ? 28 : 0) + (targets ? 23 : 0) + (score ? 26 : 0);
     const infoTop = single ? artTop + size + 32 : artTop + Math.max(0, Math.floor((size - infoHeight) / 2));
     const infoBottom = Math.max(artTop + size, infoTop + infoHeight);
     ctx.font = noteFont;
@@ -269,6 +292,19 @@ export async function createSleeve(
       ctx.fillStyle = paper;
       ctx.fillText(`${entry.difficulty}  ·  Lv. ${entry.level ?? "—"}    /    ${t(types[entry.type])}`, textX + 10, y + 15, textWidth - 10);
       y += 28;
+      if (chartTagPills.length) {
+        let tagX = textX;
+        ctx.font = chartTagFont;
+        for (const pill of chartTagPills) {
+          const style = sleeveTagStyles[pill.group];
+          rounded(ctx, tagX, y, pill.width, 22, 11, style.bg);
+          strokeRounded(ctx, tagX, y, pill.width, 22, 11, style.border, 1);
+          ctx.fillStyle = style.ink;
+          ctx.fillText(pill.text, tagX + 7, y + 15.5);
+          tagX += pill.width + 6;
+        }
+        y += 28;
+      }
       if (targets) {
         ctx.font = `650 15px ${face}`;
         ctx.fillStyle = theme.accent;
@@ -326,7 +362,6 @@ export async function createSleeve(
     ctx.textAlign = "right";
     ctx.fillText(credit, end, cursor + 37);
     ctx.textAlign = "left";
-    // One lit tick for each chart, flanked by a quiet runout groove.
     for (let i = -10; i <= 10; i++) {
       const lit = i >= -Math.floor(entries.length / 2) && i < Math.ceil(entries.length / 2);
       const h = lit ? 19 : i % 4 ? 5 : 11;
@@ -334,22 +369,42 @@ export async function createSleeve(
     }
   }
 
-  const blob = await encodePng(width * scale, height * scale, async (top, rows) => {
-    ctx.canvas.width = width * scale;
-    ctx.canvas.height = rows;
-    ctx.translate(0, -top);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = theme.ink;
-    ctx.fillRect(0, top / scale, width, rows / scale);
-    if (top < washHeight * scale) masthead();
-    for (const section of sections) {
-      if (section.top * scale < top + rows && section.bottom * scale >= top) section.paint();
+  const pixelW = width * scale;
+  const pixelH = height * scale;
+  let blob: Blob;
+  if (pixelW * pixelH <= MAX_SINGLE_CANVAS_PIXELS) {
+    ctx.canvas.width = pixelW;
+    ctx.canvas.height = pixelH;
+    try {
+      ctx.scale(scale, scale);
+      ctx.fillStyle = theme.ink;
+      ctx.fillRect(0, 0, width, height);
+      masthead();
+      for (const section of sections) section.paint();
+      footer();
+      blob = await canvasToPngBlob(ctx.canvas, signal);
+    } finally {
+      ctx.canvas.width = 0;
+      ctx.canvas.height = 0;
     }
-    if (top + rows > cursor * scale) footer();
-    return ctx.getImageData(0, 0, width * scale, rows);
-  }, signal);
+  } else {
+    blob = await encodePng(pixelW, pixelH, async (top, rows) => {
+      ctx.canvas.width = pixelW;
+      ctx.canvas.height = rows;
+      ctx.translate(0, -top);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = theme.ink;
+      ctx.fillRect(0, top / scale, width, rows / scale);
+      if (top < washHeight * scale) masthead();
+      for (const section of sections) {
+        if (section.top * scale < top + rows && section.bottom * scale >= top) section.paint();
+      }
+      if (top + rows > cursor * scale) footer();
+      return ctx.getImageData(0, 0, pixelW, rows);
+    }, signal);
+  }
 
   return { region, columns: 1, columnStep: (width - inset) * scale, cards,
     file: new File([blob], `${siteName}-${region}.png`, { type: blob.type }),
-    width: width * scale, height: height * scale };
+    width: pixelW, height: pixelH };
 }

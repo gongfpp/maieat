@@ -92,6 +92,9 @@
 .poster-meta,.viewer-head,.viewer button,.zoom-controls { display:flex; align-items:center; gap:6px; }
 .poster-meta { color:#126954; font-size:13px; font-weight:700; }
 .poster-title-field input { background:white; }
+.poster-sort-field { display:grid; gap:6px; width:100%; }
+.poster-sort-field label { font-size:13px; font-weight:650; color:#254e43; }
+.poster-sort-field select { width:100%; min-height:38px; height:38px; padding:0 10px; background:white; border:1px solid #bddccf; border-radius:8px; color:#203c35; font-size:13px; }
 .poster-options label { display:flex; min-height:30px; margin:0; font-size:13px; }
 .poster-score-notice { margin:-4px 0 0; font-size:12px; color:#3d6b5e; }
 .export-actions { width:100%; }

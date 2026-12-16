@@ -1,5 +1,6 @@
 import { chartRating } from "./rating";
 import type { FullCombo } from "./rating";
+import { chartTagSearchText, sortChartTagIds } from "./chartTags";
 
 export type Region = "cn" | "jp";
 export type ChartType = "standard" | "dx" | "utage" | "utage2p";
@@ -13,6 +14,7 @@ export interface Chart {
   constant: number | null;
   version: string | null;
   status: ChartStatus;
+  tags?: number[];
 }
 
 export interface Song {
@@ -41,7 +43,10 @@ export interface Catalog {
   region: Region;
   schemaVersion: 1;
   dataVersion: string;
-  sources: { catalog: { url: string; fetchedAt: string } };
+  sources: {
+    catalog: { url: string; fetchedAt: string };
+    tags?: { url: string; fetchedAt: string };
+  };
   versions: string[];
   songs: Song[];
 }
@@ -114,10 +119,25 @@ export function normalizeGenre(genre: string | null) {
 export function catalogEntries(catalog: Catalog): ChartEntry[] {
   return catalog.songs.flatMap(({ id, title, artist, genre, jacket, aliases, charts }) => {
     const normalizedGenre = normalizeGenre(genre);
-    const searchText = normalizeQuery([title, artist, ...aliases].join("\n"));
+    const baseSearchText = normalizeQuery([title, artist, ...aliases].join("\n"));
     return charts.map((chart) => {
       const key = JSON.stringify([catalog.region, id, chart.type, chart.difficultyIndex ?? chart.difficulty]);
-      return { ...chart, key, region: catalog.region, songId: id, title, artist, genre: normalizedGenre, jacket, aliases, searchText };
+      const sortedTags = sortChartTagIds(chart.tags);
+      const tagSearch = sortedTags.length ? normalizeQuery(chartTagSearchText(sortedTags)) : "";
+      const searchText = tagSearch ? `${baseSearchText}\n${tagSearch}` : baseSearchText;
+      return {
+        ...chart,
+        tags: sortedTags.length ? sortedTags : undefined,
+        key,
+        region: catalog.region,
+        songId: id,
+        title,
+        artist,
+        genre: normalizedGenre,
+        jacket,
+        aliases,
+        searchText,
+      };
     });
   }).sort(compareCharts);
 }
@@ -129,7 +149,7 @@ export function levelRank(level: string | null) {
   return Number.parseInt(level, 10) * 2 + Number(level.includes("+"));
 }
 
-export function compareCharts(a: Chart & { title: string }, b: Chart & { title: string }) {
+export function compareCharts(a: Pick<Chart, "level" | "constant"> & { title: string }, b: Pick<Chart, "level" | "constant"> & { title: string }) {
   return levelRank(b.level) - levelRank(a.level)
     || (b.constant ?? -1) - (a.constant ?? -1)
     || titleCollation.compare(a.title, b.title);

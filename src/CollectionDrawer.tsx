@@ -303,7 +303,7 @@ export function CollectionDrawer({
           </div>
         </header>
         {mode !== "entries" ? <div className="drawer-entries">
-          {mode === "poster" && <PosterPanel entries={entries} preferredRegion={region} accountName={cloud.account?.name} scores={scores} />}
+          {mode === "poster" && <PosterPanel entries={entries} preferredRegion={region} accountName={cloud.account?.name} scores={scores} catalog={catalog} />}
           {mode === "b50" && <B50Panel region={region} summary={b50} nearMiss={nearMiss} onAddNearMiss={onAddNearMiss} dataVersion={dataVersion} accountName={cloud.account?.name} onOpenImport={() => onChange("import")} />}
           {mode === "import" && <ScoreImportPanel key={region} region={region} entries={catalog} scores={scores} cloud={cloud} onImport={onImport} onOpenB50={() => onChange("b50")} />}
           {mode === "account" && <AccountPanel cloud={cloud} />}

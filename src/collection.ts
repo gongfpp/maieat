@@ -4,7 +4,7 @@ import { fcRank, normalizeFc } from "./rating";
 import type { FullCombo } from "./rating";
 import { siteName } from "./site";
 
-export type CollectionEntry = Omit<ChartEntry, "searchText" | "aliases"> & { comment: string; tags: string[] };
+export type CollectionEntry = Omit<ChartEntry, "searchText" | "aliases" | "tags"> & { comment: string; tags: string[] };
 export interface ScoreSnapshot {
   source: "lxns" | "diving-fish" | "generic";
   achievement: number;

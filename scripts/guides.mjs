@@ -4,6 +4,30 @@ import { pvuvSnippet } from "./pvuv.mjs";
 
 const playlists = JSON.parse(readFileSync(new URL("../src/playlist-picks.json", import.meta.url), "utf8"));
 
+const GUIDE_TAGS = {
+  8: { group: "pattern", zh: "交互", en: "Trill", ja: "トリル" },
+  10: { group: "pattern", zh: "一笔画", en: "Chain Slide", ja: "一筆書き" },
+  17: { group: "pattern", zh: "跳拍", en: "Swing", ja: "ハネリズム" },
+  1: { group: "pattern", zh: "错位", en: "Umiyuri", ja: "ウミユリ配置" },
+  6: { group: "pattern", zh: "扫键", en: "Swipe", ja: "ながし" },
+  3: { group: "pattern", zh: "转圈", en: "Spinning", ja: "回転" },
+  7: { group: "pattern", zh: "散打", en: "Scatter", ja: "乱打" },
+  18: { group: "pattern", zh: "纵连", en: "Jacks", ja: "縦連" },
+  4: { group: "pattern", zh: "绝赞段", en: "Break Section", ja: "絶賛落とし" },
+  19: { group: "pattern", zh: "爆发", en: "Burst", ja: "発狂" },
+  20: { group: "pattern", zh: "拆弹", en: "Deciphering", ja: "認識難" },
+  24: { group: "pattern", zh: "大位移", en: "Jump", ja: "大移動" },
+  9: { group: "pattern", zh: "反手", en: "Cross-hand", ja: "出張" },
+  23: { group: "pattern", zh: "定拍", en: "Steady Beat", ja: "定拍" },
+  11: { group: "difficulty", zh: "水", en: "Overrated", ja: "逆詐称" },
+  13: { group: "difficulty", zh: "诈称谱", en: "Underrated", ja: "詐称" },
+  14: { group: "evaluation", zh: "星星谱", en: "Slide-heavy", ja: "スライド譜面" },
+  15: { group: "evaluation", zh: "键盘谱", en: "Tap-heavy", ja: "タップ譜面" },
+  16: { group: "evaluation", zh: "底力谱", en: "Foundation", ja: "地力譜面" },
+  21: { group: "evaluation", zh: "体力谱", en: "Stamina", ja: "体力譜面" },
+  22: { group: "evaluation", zh: "高物量", en: "Dense", ja: "物量譜面" },
+};
+
 const sites = {
   zh: {
     home: "/", chart: "/guides/13-plus/", importPath: "/guides/lxns-import/",
@@ -294,6 +318,12 @@ function renderPick(site, songs, pick, playlistId) {
   const title = escapeHtml(song.title);
   const source = portalUrl(pick.source, site.code);
   const reference = new URL(source).hostname === "dxrating.net" ? site.reference : site.playReference;
+  const rawTags = Array.isArray(chart.tags) ? chart.tags.map((id) => GUIDE_TAGS[id]).filter(Boolean) : [];
+  const visibleTags = rawTags.slice(0, 6);
+  const extraTags = rawTags.length - visibleTags.length;
+  const tagsHtml = visibleTags.length
+    ? `<div class="guide-tags" aria-label="DXRating tags">${visibleTags.map((tag) => `<span class="guide-tag" data-group="${tag.group}">${escapeHtml(tag[site.code])}</span>`).join("")}${extraTags > 0 ? `<span class="guide-tag guide-tag-more">+${extraTags}</span>` : ""}</div>`
+    : "";
   return `<section class="guide-card" id="${pick.id}" data-difficulty="${chart.difficultyIndex}">
     <div class="guide-card-title">
       <img class="guide-jacket" src="/guides/jackets/${pick.id}.webp" width="84" height="84" loading="lazy" decoding="async" alt="${escapeHtml(song.title)}">
@@ -304,6 +334,7 @@ function renderPick(site, songs, pick, playlistId) {
       <div class="guide-level"><strong>Lv. ${escapeHtml(chart.level || "—")}</strong>
         ${constant ? `<small>${escapeHtml(site.constant)} ${constant}</small>` : ""}</div>
     </div>
+    ${tagsHtml}
     <p class="guide-tip">${escapeHtml(pick.tip[site.code])}</p>
     <div class="guide-card-actions">
       <a class="guide-open" href="${escapeHtml(site.home)}?${escapeHtml(filters)}" aria-label="${escapeHtml(site.openChart(song.title))}">${escapeHtml(site.cardAction)} <span aria-hidden="true">→</span></a>

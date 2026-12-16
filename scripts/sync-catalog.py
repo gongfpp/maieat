@@ -24,8 +24,13 @@ SOURCES = {
     "lxns": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true",
     "lxnsAliases": "https://maimai.lxns.net/api/v0/maimai/alias/list",
     "dxrating": "https://miruku.dxrating.net/api/v1/dxdata",
+    "dxratingTags": "https://miruku.dxrating.net/api/v1/tags",
     "sega": "https://maimai.sega.jp/data/maimai_songs.json",
 }
+TAG_ORDER = (8, 10, 17, 1, 6, 3, 7, 18, 4, 19, 20, 24, 9, 23, 11, 13, 14, 15, 16, 21, 22)
+TAG_RANK = {tid: idx for idx, tid in enumerate(TAG_ORDER)}
+TAG_DIFF_MAP = {"basic": 0, "advanced": 1, "expert": 2, "master": 3, "remaster": 4}
+TAG_TYPE_MAP = {"std": "standard", "dx": "dx"}
 CN_HISTORY_VERSIONS = (25500, 25000, 24000, 23000, 22000, 21000, 20000)
 for cn_version in CN_HISTORY_VERSIONS:
     SOURCES[f"lxns-{cn_version}"] = f'{SOURCES["lxns"]}&version={cn_version}'
@@ -430,8 +435,9 @@ def main():
     if args.cn_version is not None:
         SOURCES["lxns"] = f'{SOURCES["lxns"]}&version={args.cn_version}'
     # The two LXNS endpoints share a host. Request them sequentially.
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         jp = pool.submit(fetch, "dxrating")
+        tags_fut = pool.submit(fetch, "dxratingTags")
         official = pool.submit(fetch, "sega")
         cn, cn_source = fetch("lxns")
         aliases, alias_source = fetch("lxnsAliases")
@@ -445,7 +451,22 @@ def main():
             cn_history.append((version, historical_catalog))
             history_sources[str(version)] = source
         dxrating, dx_source = jp.result()
+        dx_tags, tags_source = tags_fut.result()
         sega, sega_source = official.result()
+    tags_source["attribution"] = "Data from DXRating (dxrating.net)"
+    tag_index = defaultdict(set)
+    for row in dx_tags.get("tagSongs", []):
+        tid = row.get("tag_id")
+        if tid in TAG_RANK:
+            key = (canonical(row.get("song_id")), TAG_TYPE_MAP.get(row.get("sheet_type")), TAG_DIFF_MAP.get(row.get("sheet_difficulty")))
+            tag_index[key].add(tid)
+    def attach_tags(songs_list):
+        for s in songs_list:
+            nt = canonical(s["title"])
+            for ch in s["charts"]:
+                ids = tag_index.get((nt, ch["type"], ch["difficultyIndex"]))
+                if ids:
+                    ch["tags"] = sorted(ids, key=lambda x: TAG_RANK[x])
     regional_now = datetime.now(REGIONAL_TZ)
     dx_source["updatedAt"] = dxrating["updatedAt"]
     cn_today = (regional_now - timedelta(hours=7)).date()
@@ -456,13 +477,15 @@ def main():
     previous_jp = json.loads(before_jp.read_text(encoding="utf-8")) if before_jp.exists() else None
     upstream_comparison = sega_comparison(sega, jp_songs)
     official_additions = merge_official_jp(sega, jp_songs, previous_jp)
+    attach_tags(cn_songs)
+    attach_tags(jp_songs)
     snapshots = {
         "cn": {
-            "sources": {"catalog": cn_source, "aliases": alias_source, "history": history_sources},
+            "sources": {"catalog": cn_source, "aliases": alias_source, "history": history_sources, "tags": tags_source},
             "dataVersion": cn["versions"][-1]["title"], "versions": cn_versions, "songs": cn_songs,
         },
         "jp": {
-            "sources": {"catalog": dx_source, "verification": sega_source},
+            "sources": {"catalog": dx_source, "verification": sega_source, "tags": tags_source},
             "dataVersion": jp_versions[-1], "versions": jp_versions, "songs": jp_songs,
         },
     }

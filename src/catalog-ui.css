@@ -102,7 +102,15 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
 .catalog-undo-toast .undo-dismiss { border:0; background:transparent; color:#b8e2d4; font-size:18px; line-height:1; width:28px; height:28px; border-radius:6px; }
 .catalog-undo-toast .undo-dismiss:hover { background:#ffffff18; color:#fff; }
 .chart-grid { gap:10px 12px; }
-.chart-card { position:relative; box-shadow:0 2px 3px #103f3705; padding-left:11px; content-visibility:auto; contain-intrinsic-size:auto 88px; }
+.chart-card {
+  position:relative;
+  box-shadow:0 2px 6px #103f3708;
+  padding:11px 13px 11px 11px;
+  gap:11px;
+  min-height:94px;
+  content-visibility:auto;
+  contain-intrinsic-size:auto 108px;
+}
 .chart-card[data-selected=true] { background:#e5f8f0; border-color:#52b699; box-shadow:inset 0 0 0 1px #52b699; }
 .chart-select input { appearance:none; width:20px; height:20px; border:1.5px solid #b4cac3; border-radius:6px; background:white; display:grid; place-content:center; }
 .chart-select input:checked { background:#08735a; border-color:#08735a; }
@@ -110,7 +118,55 @@ html:lang(zh) .catalog-hero:not(.condensed) h1 { word-break:keep-all; }
 .chart-select input:checked::before { transform:translateY(-1px) rotate(-45deg); opacity:1; }
 .chart-card:hover .chart-select { background:transparent; }
 .chart-level .imported-score { font-size:10.5px; }
-.chart-info h2 { font-size:15px; }
+.chart-info { display:grid; align-content:center; gap:2px; }
+.chart-info h2 { font-size:15px; line-height:1.3; }
+.chart-info p { margin:0; font-size:11.5px; line-height:1.3; }
+.chart-info .chart-meta { margin-top:4px; gap:4px; }
+.chart-tags {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:4px;
+  margin-top:5px;
+}
+.chart-tag {
+  display:inline-flex;
+  align-items:center;
+  padding:1.5px 7px;
+  border-radius:999px;
+  border:1px solid transparent;
+  font-size:10.5px;
+  font-weight:700;
+  line-height:1.4;
+  letter-spacing:.01em;
+  cursor:pointer;
+  transition:transform 120ms ease, filter 120ms ease, box-shadow 120ms ease;
+}
+.chart-tag[data-group="pattern"] { background:#e0f4ff; border-color:#bae2fb; color:#0c5380; }
+.chart-tag[data-group="difficulty"] { background:#e7e9ff; border-color:#c6cafd; color:#3b3794; }
+.chart-tag[data-group="evaluation"] { background:#fae6ff; border-color:#ecc2fa; color:#7d218a; }
+@media(hover:hover) {
+  .chart-tag:hover { filter:brightness(.96); transform:translateY(-1px); }
+}
+.chart-tag[aria-pressed="true"] {
+  box-shadow:0 0 0 1.5px currentColor;
+  font-weight:800;
+}
+.chart-tag-more {
+  display:inline-flex;
+  align-items:center;
+  padding:1.5px 6px;
+  border-radius:999px;
+  background:#edf4f1;
+  color:#4c6e64;
+  font-size:10px;
+  font-weight:700;
+  line-height:1.4;
+  font-variant-numeric:tabular-nums;
+}
+@media(min-width:941px) {
+  .catalog-filters .filter-controls { grid-template-columns:minmax(180px, 1.15fr) repeat(4, minmax(100px, .38fr)); }
+}
 .collection-bar { background:#fffffff7; border-top:1px solid #c6ded5; box-shadow:0 -5px 20px #103f3712; }
 .collection-summary strong { color:white; background:#126954; border-radius:20px; }
 .collection-bar .primary:disabled { color:#786633; background:#f9e7ae; opacity:.8; }

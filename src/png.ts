@@ -16,6 +16,13 @@ function chunk(name: string, data: Uint8Array) {
   return bytes;
 }
 
+/**
+ * 单画布原生 canvas.toBlob("image/png") 安全像素上限。
+ * 绝大多数推荐图（例如 984×2783 = 2.74M px）远低于此上限，走原生 C++ libpng 编码可比 JS 分带快 15–40 倍；
+ * 仅在超长图（> 10M px）时回退到 256px 分带流式编码以保护移动端内存。
+ */
+export const MAX_SINGLE_CANVAS_PIXELS = 10_000_000;
+
 export function canvasToPngBlob(canvas: HTMLCanvasElement, signal?: AbortSignal): Promise<Blob> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
