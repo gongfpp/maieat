@@ -283,9 +283,9 @@ export async function createSleeve(
       ctx.fillStyle = theme.light;
       lines(ctx, artist, textX, infoTop + titleHeight + (single ? 20 : 17), single ? 27 : 22);
       if (isRemaster) {
-        rounded(ctx, end - 58, infoTop, 58, 30, 6, "#f7f3ff");
-        strokeRounded(ctx, end - 58, infoTop, 58, 30, 6, "#c498ff", 1.5);
-        ctx.fillStyle = "#6d28d9";
+        rounded(ctx, end - 58, infoTop, 58, 30, 6, "#e6d8f5");
+        strokeRounded(ctx, end - 58, infoTop, 58, 30, 6, "#b794f4", 1.5);
+        ctx.fillStyle = "#581c87";
       } else {
         rounded(ctx, end - 58, infoTop, 58, 30, 6, ink);
         ctx.fillStyle = "#fff";

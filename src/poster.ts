@@ -98,14 +98,14 @@ function paletteFor(index: number | null): DifficultyPalette {
   const { stripe, ink, isRemaster } = difficultyColors(index);
   if (isRemaster) {
     return {
-      badge: "#f7f3ff",
-      badgeInk: "#6d28d9",
-      badgeBorder: "#c498ff",
-      neon: "#f5f0ff",
-      border: "rgba(243, 232, 255, 0.55)",
-      pillBg: "rgba(247, 243, 255, 0.92)",
-      pillBorder: "#c498ff",
-      pillInk: "#6d28d9",
+      badge: "#e6d8f5",
+      badgeInk: "#581c87",
+      badgeBorder: "#b794f4",
+      neon: "#d4bce9",
+      border: "rgba(212, 188, 233, 0.65)",
+      pillBg: "rgba(230, 216, 245, 0.92)",
+      pillBorder: "#b794f4",
+      pillInk: "#581c87",
     };
   }
   return {

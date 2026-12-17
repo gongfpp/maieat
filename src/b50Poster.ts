@@ -196,14 +196,14 @@ function drawSlotCard(
   rounded(ctx, x, y, cardW, cardH, 11, theme.cardBg);
   strokeRounded(ctx, x, y, cardW, cardH, 11, theme.cardBorder, 1);
 
-  // Left difficulty accent bar (Re:MASTER uses crisp pearl-white bar with lavender hairline)
+  // Left difficulty accent bar (Re:MASTER uses soft lavender-silver #d4bce9 instead of pure white so it stays visible on light cards)
   ctx.save();
   roundRectPath(ctx, x, y, cardW, cardH, 11);
   ctx.clip();
-  ctx.fillStyle = isRemaster ? "#f7f4fc" : stripe;
+  ctx.fillStyle = stripe;
   ctx.fillRect(x, y, 6, cardH);
   if (isRemaster) {
-    ctx.fillStyle = "#c5a8ef";
+    ctx.fillStyle = "#a87fd6";
     ctx.fillRect(x + 5, y, 1, cardH);
   }
   ctx.restore();
@@ -255,14 +255,14 @@ function drawSlotCard(
   ctx.fillStyle = theme.titleInk;
   ctx.fillText(truncateText(ctx, displayTitle(item.entry.title), tw), tx, y + 25);
 
-  // Constant + Type pill row (Re:MASTER uses white pill + purple border & text for instant distinction from MASTER)
+  // Constant + Type pill row (Re:MASTER uses lavender-silver pill + deep purple ink, referencing Diving-Fish / LXNS B50 style)
   const constText = `${item.entry.constant?.toFixed(1) ?? "—"}`;
   ctx.font = `800 11px ${mono}`;
   const constW = Math.ceil(ctx.measureText(constText).width) + 10;
   if (isRemaster) {
-    rounded(ctx, tx, y + 32, constW, 18, 4.5, "#ffffff");
-    strokeRounded(ctx, tx, y + 32, constW, 18, 4.5, "#b37cf0", 1.4);
-    ctx.fillStyle = "#7a2fd6";
+    rounded(ctx, tx, y + 32, constW, 18, 4.5, "#e6d8f5");
+    strokeRounded(ctx, tx, y + 32, constW, 18, 4.5, "#a677e0", 1.3);
+    ctx.fillStyle = "#581c87";
   } else {
     rounded(ctx, tx, y + 32, constW, 18, 4.5, ink);
     ctx.fillStyle = "#fff";

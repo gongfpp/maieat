@@ -864,15 +864,15 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   border-radius: 13px;
 }
 .chart-card[data-difficulty="4"]::before, .collection-entry[data-difficulty="4"]::before {
-  background: #f8f5ff;
-  box-shadow: inset -1px 0 0 #c19ef0, 0 0 0 1px #d9c4f7;
+  background: #d4bce9;
+  box-shadow: inset -1px 0 0 #a87fd6;
 }
 .chart-card[data-difficulty="4"], .collection-entry[data-difficulty="4"] {
-  --difficulty-bg: #ffffff;
+  --difficulty-bg: #e6d8f5;
 }
 :is(.chart-card[data-difficulty="4"], .collection-entry[data-difficulty="4"]) :is(.chart-meta .difficulty, .chart-meta .constant, .chart-level span:not(.imported-score):not(.gain-badge)) {
-  border: 1px solid #be93f2;
-  color: #7a2fd6;
+  border: 1px solid #b084e8;
+  color: #581c87;
 }
 :is(.chart-card, .collection-entry) .jacket {
   border-radius: 12%;
