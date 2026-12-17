@@ -665,7 +665,7 @@ export async function createPoster(
   } else {
     cardsBottom = placeMasonry(entries, cursorY, columns, baseCardWidth);
   }
-  const footerHeight = qrUrl ? 124 : 64;
+  const footerHeight = qrUrl ? 166 : 64;
   const height = cardsBottom + footerHeight;
 
   // 一次性并行预加载所有封面图与吉祥物（并复用跨渲染缓存），消除旧版按 256px 分带串行等待网络/解码的瓶颈
@@ -779,33 +779,33 @@ export async function createPoster(
 
       const footerText = `${posterDomain} · ${t("由 {site} 生成", { site: siteName })}`;
       if (qrUrl) {
-        const qrSize = 86;
+        const qrSize = 132;
         const qrX = width - margin - qrSize;
         const qrY = footerLineY + 12;
-        drawQrCode(targetCtx, qrUrl, qrX, qrY, qrSize, { radius: 8, border: theme.footerBorder });
+        drawQrCode(targetCtx, qrUrl, qrX, qrY, qrSize, { radius: 10, border: theme.footerBorder });
 
         const leftX = margin;
         const textMaxW = qrX - leftX - 18;
         if (mascotImg) {
-          const stamp = 38;
-          targetCtx.drawImage(mascotImg, leftX, footerLineY + 35, stamp, stamp);
-          const copyX = leftX + stamp + 12;
-          const copyW = Math.max(120, textMaxW - stamp - 12);
-          targetCtx.font = `750 16px ${face}`;
+          const stamp = 42;
+          targetCtx.drawImage(mascotImg, leftX, footerLineY + 56, stamp, stamp);
+          const copyX = leftX + stamp + 14;
+          const copyW = Math.max(120, textMaxW - stamp - 14);
+          targetCtx.font = `750 16.5px ${face}`;
           targetCtx.fillStyle = "#f2fbf8";
           targetCtx.textAlign = "left";
-          targetCtx.fillText(t("扫码在 maieat 查看完整歌单与推荐理由"), copyX, footerLineY + 51, copyW);
+          targetCtx.fillText(t("扫码在 maieat 查看完整歌单与推荐理由"), copyX, footerLineY + 74, copyW);
           targetCtx.font = `650 13.5px ${face}`;
           targetCtx.fillStyle = theme.footerInk;
-          targetCtx.fillText(footerText, copyX, footerLineY + 73, copyW);
+          targetCtx.fillText(footerText, copyX, footerLineY + 97, copyW);
         } else {
-          targetCtx.font = `750 16px ${face}`;
+          targetCtx.font = `750 16.5px ${face}`;
           targetCtx.fillStyle = "#f2fbf8";
           targetCtx.textAlign = "left";
-          targetCtx.fillText(t("扫码在 maieat 查看完整歌单与推荐理由"), leftX, footerLineY + 51, textMaxW);
+          targetCtx.fillText(t("扫码在 maieat 查看完整歌单与推荐理由"), leftX, footerLineY + 74, textMaxW);
           targetCtx.font = `650 13.5px ${face}`;
           targetCtx.fillStyle = theme.footerInk;
-          targetCtx.fillText(footerText, leftX, footerLineY + 73, textMaxW);
+          targetCtx.fillText(footerText, leftX, footerLineY + 97, textMaxW);
         }
       } else {
         targetCtx.font = `650 14.5px ${face}`;

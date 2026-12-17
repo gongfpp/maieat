@@ -380,17 +380,18 @@ export function drawQrCode(
     ctx.stroke();
   }
 
-  const quiet = 2;
+  const quiet = 3;
   const totalModules = size + quiet * 2;
-  const cell = boxSize / totalModules;
+  const transformScale = Math.max(1, Math.hypot(ctx.getTransform().a, ctx.getTransform().b));
+  const cell = Math.max(1, Math.floor((boxSize * transformScale) / totalModules)) / transformScale;
+  const gridSize = cell * size;
+  const originX = Math.round((x + (boxSize - gridSize) / 2) * transformScale) / transformScale;
+  const originY = Math.round((y + (boxSize - gridSize) / 2) * transformScale) / transformScale;
   ctx.fillStyle = fg;
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       if (!modules[r * size + c]) continue;
-      // Slight overlap (+0.15) avoids hairline seams at fractional Canvas scales
-      const px = x + (c + quiet) * cell;
-      const py = y + (r + quiet) * cell;
-      ctx.fillRect(px, py, cell + 0.15, cell + 0.15);
+      ctx.fillRect(originX + c * cell, originY + r * cell, cell, cell);
     }
   }
   ctx.restore();
