@@ -190,18 +190,22 @@ function drawSlotCard(
   item: B50Entry,
   image?: HTMLImageElement,
 ) {
-  const { stripe, ink } = difficultyColors(item.entry.difficultyIndex);
+  const { stripe, ink, isRemaster } = difficultyColors(item.entry.difficultyIndex);
   // Subtle crisp 2px bottom edge instead of expensive shadowBlur (faster on mobile + cleaner 1PC look).
   rounded(ctx, x, y + 2, cardW, cardH, 11, theme.cardEdge);
   rounded(ctx, x, y, cardW, cardH, 11, theme.cardBg);
   strokeRounded(ctx, x, y, cardW, cardH, 11, theme.cardBorder, 1);
 
-  // Left difficulty accent bar
+  // Left difficulty accent bar (Re:MASTER uses crisp pearl-white bar with lavender hairline)
   ctx.save();
   roundRectPath(ctx, x, y, cardW, cardH, 11);
   ctx.clip();
-  ctx.fillStyle = stripe;
-  ctx.fillRect(x, y, 5, cardH);
+  ctx.fillStyle = isRemaster ? "#f7f4fc" : stripe;
+  ctx.fillRect(x, y, 6, cardH);
+  if (isRemaster) {
+    ctx.fillStyle = "#c5a8ef";
+    ctx.fillRect(x + 5, y, 1, cardH);
+  }
   ctx.restore();
 
   // Jacket thumbnail
@@ -251,12 +255,18 @@ function drawSlotCard(
   ctx.fillStyle = theme.titleInk;
   ctx.fillText(truncateText(ctx, displayTitle(item.entry.title), tw), tx, y + 25);
 
-  // Constant + Type pill row
+  // Constant + Type pill row (Re:MASTER uses white pill + purple border & text for instant distinction from MASTER)
   const constText = `${item.entry.constant?.toFixed(1) ?? "—"}`;
   ctx.font = `800 11px ${mono}`;
   const constW = Math.ceil(ctx.measureText(constText).width) + 10;
-  rounded(ctx, tx, y + 32, constW, 18, 4.5, ink);
-  ctx.fillStyle = "#fff";
+  if (isRemaster) {
+    rounded(ctx, tx, y + 32, constW, 18, 4.5, "#ffffff");
+    strokeRounded(ctx, tx, y + 32, constW, 18, 4.5, "#b37cf0", 1.4);
+    ctx.fillStyle = "#7a2fd6";
+  } else {
+    rounded(ctx, tx, y + 32, constW, 18, 4.5, ink);
+    ctx.fillStyle = "#fff";
+  }
   ctx.fillText(constText, tx + 5, y + 44.5);
 
   const typeLabel = item.entry.type === "dx" ? "DX" : item.entry.type === "standard" ? "STD" : t(types[item.entry.type]);

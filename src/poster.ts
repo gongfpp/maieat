@@ -85,6 +85,8 @@ type Theme = typeof themes[Region];
 
 interface DifficultyPalette {
   badge: string;
+  badgeInk: string;
+  badgeBorder?: string;
   neon: string;
   border: string;
   pillBg: string;
@@ -93,10 +95,27 @@ interface DifficultyPalette {
 }
 
 function paletteFor(index: number | null): DifficultyPalette {
-  const { stripe, ink } = difficultyColors(index);
+  const { stripe, ink, isRemaster } = difficultyColors(index);
+  if (isRemaster) {
+    return {
+      badge: "#f7f3ff",
+      badgeInk: "#6d28d9",
+      badgeBorder: "#c498ff",
+      neon: "#f5f0ff",
+      border: "rgba(243, 232, 255, 0.55)",
+      pillBg: "rgba(247, 243, 255, 0.92)",
+      pillBorder: "#c498ff",
+      pillInk: "#6d28d9",
+    };
+  }
   return {
-    badge: ink, neon: stripe, border: stripe + "70",
-    pillBg: stripe + "30", pillBorder: stripe + "70", pillInk: "#f4faf9",
+    badge: ink,
+    badgeInk: "#ffffff",
+    neon: stripe,
+    border: stripe + "70",
+    pillBg: stripe + "30",
+    pillBorder: stripe + "70",
+    pillInk: "#f4faf9",
   };
 }
 
@@ -386,9 +405,12 @@ function paintCard(
   lines(context, card.title, left, y + insetTop + 19, 25);
 
   rounded(context, x + width - insetRight - 58, y + insetTop, 58, 28, 7, palette.badge);
+  if (palette.badgeBorder) {
+    strokeRounded(context, x + width - insetRight - 58, y + insetTop, 58, 28, 7, palette.badgeBorder, 1.5);
+  }
   context.textAlign = "center";
   context.font = `800 17px ${face}`;
-  context.fillStyle = "#ffffff";
+  context.fillStyle = palette.badgeInk;
   context.fillText(card.entry.constant?.toFixed(1) ?? "—", x + width - insetRight - 29, y + insetTop + 20);
   context.textAlign = "left";
 

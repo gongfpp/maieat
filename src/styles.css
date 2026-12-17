@@ -863,6 +863,17 @@ input::placeholder, textarea::placeholder { color: #5c766b; }
   --difficulty-bg: color-mix(in srgb, var(--stripe) 23%, white);
   border-radius: 13px;
 }
+.chart-card[data-difficulty="4"]::before, .collection-entry[data-difficulty="4"]::before {
+  background: #f8f5ff;
+  box-shadow: inset -1px 0 0 #c19ef0, 0 0 0 1px #d9c4f7;
+}
+.chart-card[data-difficulty="4"], .collection-entry[data-difficulty="4"] {
+  --difficulty-bg: #ffffff;
+}
+:is(.chart-card[data-difficulty="4"], .collection-entry[data-difficulty="4"]) :is(.chart-meta .difficulty, .chart-meta .constant, .chart-level span:not(.imported-score):not(.gain-badge)) {
+  border: 1px solid #be93f2;
+  color: #7a2fd6;
+}
 :is(.chart-card, .collection-entry) .jacket {
   border-radius: 12%;
   box-shadow: 0 0 0 1px #0a423313, 0 3px 7px #113e3510;

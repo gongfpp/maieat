@@ -210,7 +210,7 @@ export async function createSleeve(
     const index = entries.indexOf(entry);
     const artTop = top + (single ? 14 : 20);
     const image = images.get(jacketUrl(entry) ?? "");
-    const { stripe, ink } = difficultyColors(entry.difficultyIndex);
+    const { stripe, ink, isRemaster } = difficultyColors(entry.difficultyIndex);
     const score = scores?.[entry.key];
     const targets = targetRatings(entry.constant);
     const number = String(index + 1).padStart(2, "0");
@@ -282,8 +282,14 @@ export async function createSleeve(
       ctx.font = artistFont;
       ctx.fillStyle = theme.light;
       lines(ctx, artist, textX, infoTop + titleHeight + (single ? 20 : 17), single ? 27 : 22);
-      rounded(ctx, end - 58, infoTop, 58, 30, 6, ink);
-      ctx.fillStyle = "#fff";
+      if (isRemaster) {
+        rounded(ctx, end - 58, infoTop, 58, 30, 6, "#f7f3ff");
+        strokeRounded(ctx, end - 58, infoTop, 58, 30, 6, "#c498ff", 1.5);
+        ctx.fillStyle = "#6d28d9";
+      } else {
+        rounded(ctx, end - 58, infoTop, 58, 30, 6, ink);
+        ctx.fillStyle = "#fff";
+      }
       ctx.font = `800 19px ${face}`;
       ctx.textAlign = "center";
       ctx.fillText(entry.constant?.toFixed(1) ?? "—", end - 29, infoTop + 22);
