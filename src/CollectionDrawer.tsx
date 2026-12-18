@@ -14,7 +14,7 @@ import { PosterPanel } from "./PosterPanel";
 import { ScoreImportPanel } from "./ScoreImportPanel";
 import { SharePanel } from "./Share";
 import { CustomTagPool, presetTags, readCustomTags, saveCustomTags, TagEditor } from "./TagEditor";
-import type { B50Summary, NearMissChart } from "./b50";
+import type { B50Summary } from "./b50";
 import { t } from "./i18n";
 import { chartRating, fcLabel, fcRank } from "./rating";
 
@@ -29,8 +29,6 @@ interface Props {
   region: Region;
   catalog: ChartEntry[];
   b50: B50Summary;
-  nearMiss: NearMissChart[];
-  onAddNearMiss: () => void;
   dataVersion?: string;
   cloud: ReturnType<typeof useCloudCollection>;
   mode: DrawerMode;
@@ -62,7 +60,7 @@ interface Drag {
 }
 
 export function CollectionDrawer({
-  entries, scores, region, catalog, b50, nearMiss, onAddNearMiss, dataVersion, cloud, mode, onChange, onImport, onImportBackup,
+  entries, scores, region, catalog, b50, dataVersion, cloud, mode, onChange, onImport, onImportBackup,
   onClose, lastRemoved, onUndoRemove, onRemove, onUpdate, onRemoveTag, onRestoreTag, onMove, onMoveToIndex,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -304,8 +302,8 @@ export function CollectionDrawer({
         </header>
         {mode !== "entries" ? <div className="drawer-entries">
           {mode === "poster" && <PosterPanel entries={entries} preferredRegion={region} accountName={cloud.account?.name} scores={scores} catalog={catalog} />}
-          {mode === "b50" && <B50Panel region={region} summary={b50} nearMiss={nearMiss} onAddNearMiss={onAddNearMiss} dataVersion={dataVersion} accountName={cloud.account?.name} onOpenImport={() => onChange("import")} />}
-          {mode === "import" && <ScoreImportPanel key={region} region={region} entries={catalog} scores={scores} cloud={cloud} onImport={onImport} onOpenB50={() => onChange("b50")} />}
+          {mode === "b50" && <B50Panel region={region} summary={b50} dataVersion={dataVersion} accountName={cloud.account?.name} onOpenImport={() => onChange("import")} />}
+          {mode === "import" && <ScoreImportPanel key={region} region={region} entries={catalog} scores={scores} cloud={cloud} onImport={onImport} />}
           {mode === "account" && <AccountPanel cloud={cloud} />}
           {mode === "share" && <SharePanel entries={entries} />}
         </div> : <>

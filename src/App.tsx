@@ -94,7 +94,7 @@ const dateFormat = new Intl.DateTimeFormat(localeMeta[locale].numberLocale, {
 const playlistOrder = new Map(playlistIds.map((id) => [
   id, new Map(playlists[id].picks.map((pick, index) => [JSON.stringify([playlists[id].region, pick.id, pick.type, pick.index]), index])),
 ]));
-const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", b15Only: false, gainOnly: false, difficulty: "", type: "", tag: null as number | null, levels: [] as string[], includeInactive: false, sort: "" as SortMode | "" };
+const emptyFilters = { playlist: "" as PlaylistId | "", song: "", query: "", version: "", b15Only: false, gainOnly: false, nearMissOnly: false, difficulty: "", type: "", tag: null as number | null, levels: [] as string[], includeInactive: false, sort: "" as SortMode | "" };
 
 function initialRegion(): Region {
   return new URLSearchParams(location.search).get("region") === "jp" ? "jp" : "cn";
@@ -131,6 +131,7 @@ function initialFilters(): typeof emptyFilters {
     version: params.get("version")?.slice(0, 64) ?? "",
     b15Only: params.get("b15") === "1",
     gainOnly: params.get("gain") === "1",
+    nearMissOnly: params.get("nearmiss") === "1",
     levels,
     type: type === "dx" || type === "standard" || type === "utage" || type === "utage2p" ? type : "",
     difficulty: difficulties.find((value) => value === difficulty) ?? "",
@@ -381,8 +382,10 @@ export function App() {
   const b15Set = useMemo(() => new Set(b15List), [b15List]);
   const b50Summary = useMemo(() => computeB50(entries, collection.scores, b15List), [entries, collection.scores, b15List]);
   const hasB50Scores = b50Summary.b35.length > 0 || b50Summary.b15.length > 0;
+  const canUseNearMiss = Boolean(cloud.account) && hasB50Scores;
   const activeGainOnly = filters.gainOnly && hasB50Scores;
-  const nearMiss = useMemo(() => hasB50Scores ? findNearMissCharts(entries, collection.scores, b50Summary) : [], [hasB50Scores, entries, collection.scores, b50Summary]);
+  const activeNearMissOnly = filters.nearMissOnly && canUseNearMiss;
+  const nearMissKeys = useMemo(() => canUseNearMiss ? new Set(findNearMissCharts(entries, collection.scores, b50Summary, entries.length).map((item) => item.entry.key)) : new Set<string>(), [canUseNearMiss, entries, collection.scores, b50Summary]);
   const defaultSort: SortMode = filters.playlist ? "playlist" : "level-desc";
   const effectiveSort: SortMode = (
     ((filters.sort === "rating-desc" || filters.sort === "score-desc" || filters.sort === "score-asc") && !hasRegionScores)
@@ -406,6 +409,7 @@ export function App() {
         && (!filters.version || entry.version === filters.version)
         && (!filters.b15Only || isB15)
         && (!activeGainOnly || computeRatingGain(entry, collection.scores[entry.key], b50Summary, isB15) > 0)
+        && (!activeNearMissOnly || nearMissKeys.has(entry.key))
         && (!filters.difficulty || entry.difficulty === filters.difficulty)
         && (!filters.type || entry.type === filters.type)
         && (filters.tag === null || Boolean(entry.tags?.includes(filters.tag)))
@@ -417,7 +421,7 @@ export function App() {
       scores: collection.scores,
       versionOrder,
     });
-  }, [entries, deferredQuery, filters.includeInactive, filters.playlist, filters.song, filters.version, filters.b15Only, activeGainOnly, filters.difficulty, filters.type, filters.tag, filters.levels, genre, activeSelection, effectiveSort, collection.scores, versionOrder, b15Set, b50Summary]);
+  }, [entries, deferredQuery, filters.includeInactive, filters.playlist, filters.song, filters.version, filters.b15Only, activeGainOnly, activeNearMissOnly, nearMissKeys, filters.difficulty, filters.type, filters.tag, filters.levels, genre, activeSelection, effectiveSort, collection.scores, versionOrder, b15Set, b50Summary]);
 
   const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, lastPage);
@@ -427,7 +431,7 @@ export function App() {
   const heading = genre === allGenres
     ? filters.playlist ? playlistTitle(filters.playlist, locale) : copy.heading
     : genre === selectedGenre ? t("已选谱面") : genre;
-  const canReset = genre !== allGenres || filters.includeInactive || filters.b15Only || activeGainOnly || filters.query || filters.levels.length
+  const canReset = genre !== allGenres || filters.includeInactive || filters.b15Only || activeGainOnly || activeNearMissOnly || filters.query || filters.levels.length
     || filters.type || filters.difficulty || filters.tag !== null || filters.version || filters.playlist || filters.song || Boolean(filters.sort);
   const selectedInRegion = collection.entries.filter((entry) => entry.region === region).length;
 
@@ -462,29 +466,6 @@ export function App() {
     else if (mode === "account") trackEvent("account_panel_open");
   }
 
-  function addNearMissToList() {
-    if (!nearMiss.length) return;
-    setCollection((current) => {
-      let next = current;
-      const existingKeys = new Set(current.entries.map((item) => item.key));
-      for (const item of nearMiss) {
-        if (existingKeys.has(item.entry.key)) continue;
-        next = toggleChart(next, item.entry, true);
-        const note = item.kind === "ap"
-          ? t("目标 AP+1（+{gain} Rt）", { gain: item.gain })
-          : t("目标 SSS+（+{gain} Rt）", { gain: item.gain });
-        next = {
-          ...next,
-          entries: next.entries.map((entry) => entry.key === item.entry.key && !entry.comment ? { ...entry, comment: note } : entry),
-        };
-        existingKeys.add(item.entry.key);
-      }
-      return next;
-    });
-    trackEvent("nearmiss_add_all", { region, count: nearMiss.length });
-    setDrawerMode("entries");
-  }
-
   function changePage(value: number) {
     setPage(value);
     requestAnimationFrame(() => {
@@ -515,6 +496,7 @@ export function App() {
     if (filters.version) params.set("version", filters.version);
     if (filters.b15Only) params.set("b15", "1");
     if (activeGainOnly) params.set("gain", "1");
+    if (activeNearMissOnly) params.set("nearmiss", "1");
     if (filters.difficulty) params.set("difficulty", filters.difficulty);
     if (filters.type) params.set("type", filters.type);
     if (filters.tag !== null) params.set("tag", String(filters.tag));
@@ -524,7 +506,7 @@ export function App() {
     if (currentPage > 1) params.set("page", String(currentPage));
     const query = params.toString();
     return query ? `?${query}` : "";
-  }, [region, genre, filters, activeGainOnly, currentPage]);
+  }, [region, genre, filters, activeGainOnly, activeNearMissOnly, currentPage]);
 
   function insertBySnapshot(
     currentEntries: CollectionEntry[],
@@ -629,6 +611,7 @@ export function App() {
     if (filters.version) chips.push({ id: "version", label: filters.version, clear: () => updateFilters({ version: "" }) });
     if (filters.b15Only) chips.push({ id: "b15", label: t("仅看 B15 新歌"), clear: () => updateFilters({ b15Only: false }) });
     if (activeGainOnly) chips.push({ id: "gain", label: t("仅看可涨分"), clear: () => updateFilters({ gainOnly: false }) });
+    if (activeNearMissOnly) chips.push({ id: "nearmiss", label: t("仅看差一点"), clear: () => updateFilters({ nearMissOnly: false }) });
     if (filters.type) chips.push({ id: "type", label: t(types[filters.type as ChartType]), clear: () => updateFilters({ type: "" }) });
     if (filters.difficulty) chips.push({ id: "difficulty", label: filters.difficulty, clear: () => updateFilters({ difficulty: "" }) });
     if (filters.tag !== null) {
@@ -640,7 +623,7 @@ export function App() {
     }
     if (filters.includeInactive) chips.push({ id: "inactive", label: t("包含历史/下架"), clear: () => updateFilters({ includeInactive: false }) });
     return chips;
-  }, [genre, filters, activeGainOnly]);
+  }, [genre, filters, activeGainOnly, activeNearMissOnly]);
 
   const utilities = <>
       <nav className="language-switch" aria-label={t("语言")}>
@@ -917,6 +900,17 @@ export function App() {
                       {t("仅看可涨分")}
                     </button>
                   )}
+                  {canUseNearMiss && (
+                    <button
+                      type="button"
+                      className="b15-toggle"
+                      aria-pressed={filters.nearMissOnly}
+                      title={t("仅看差一点 SSS+ 或 AP+1 就能涨分的谱面")}
+                      onClick={() => updateFilters({ nearMissOnly: !filters.nearMissOnly })}
+                    >
+                      {t("仅看差一点")}
+                    </button>
+                  )}
                   <label className="status-filter extra-filter">
                     <input type="checkbox" checked={filters.includeInactive}
                       onChange={(event) => updateFilters({ includeInactive: event.target.checked })} />
@@ -962,23 +956,6 @@ export function App() {
                     <span className="b50-banner-chip">B35 {b50Summary.b35Total}{b50Summary.b35Floor !== null ? ` · ${t("地板 {rt}", { rt: b50Summary.b35Floor })}` : ` (${b50Summary.b35.length}/35)`}</span>
                     <span className="b50-banner-chip b15">B15 {b50Summary.b15Total}{b50Summary.b15Floor !== null ? ` · ${t("地板 {rt}", { rt: b50Summary.b15Floor })}` : ` (${b50Summary.b15.length}/15)`}</span>
                     {b50Summary.apCount > 0 && <span className="b50-banner-chip ap">AP+1 ×{b50Summary.apCount}</span>}
-                  </div>
-                  <div className="b50-banner-actions">
-                    {nearMiss.length > 0 && (
-                      <button
-                        type="button"
-                        className="button b50-poster-btn"
-                        title={t("一键将差一点 SSS+ 或 AP+1 的高涨分谱面加入推荐清单")}
-                        onClick={() => addNearMissToList()}
-                      >{t("临门一脚 ({count})", { count: nearMiss.length })}</button>
-                    )}
-                    <button
-                      type="button"
-                      className="button primary b50-poster-btn"
-                      onPointerEnter={prefetchDrawer}
-                      onFocus={prefetchDrawer}
-                      onClick={() => openDrawer("b50")}
-                    ><Icon name="photo" size={14}/>{t("查看 B50 海报")}</button>
                   </div>
                 </section>
               )}
@@ -1187,7 +1164,7 @@ export function App() {
         <DrawerErrorBoundary key={drawerRetryKey} onRetry={retryDrawer} onClose={() => setDrawerMode(null)}>
           <Suspense fallback={<DrawerFallback onClose={() => setDrawerMode(null)} />}>
             <LazyDrawer entries={collection.entries} scores={collection.scores} region={region} catalog={entries}
-              b50={b50Summary} nearMiss={nearMiss} onAddNearMiss={addNearMissToList} dataVersion={catalog?.dataVersion}
+              b50={b50Summary} dataVersion={catalog?.dataVersion}
               cloud={cloud} mode={drawerMode} onChange={setDrawerMode} onClose={() => setDrawerMode(null)} onUpdate={updateEntry}
               onImport={(scores) => setCollection((current) => {
                 const combined = mergeScores(current.scores, scores);

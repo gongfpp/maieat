@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { PosterViewer } from "./PosterViewer";
 import { trackEvent } from "./analytics";
-import type { B50Summary, NearMissChart } from "./b50";
+import type { B50Summary } from "./b50";
 import type { B50PosterTheme } from "./b50Poster";
 import { regions } from "./catalog";
 import type { Region } from "./catalog";
@@ -24,14 +24,12 @@ function readStoredTheme(): B50PosterTheme {
   try { return localStorage.getItem(themeStorageKey) === "vinyl" ? "vinyl" : "matcha"; } catch { return "matcha"; }
 }
 
-export function B50Panel({ region, summary, nearMiss, dataVersion, accountName, onOpenImport, onAddNearMiss }: {
+export function B50Panel({ region, summary, dataVersion, accountName, onOpenImport }: {
   region: Region;
   summary: B50Summary;
-  nearMiss: NearMissChart[];
   dataVersion?: string;
   accountName?: string;
   onOpenImport: () => void;
-  onAddNearMiss?: () => void;
 }) {
   const hasScores = summary.b35.length > 0 || summary.b15.length > 0;
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -223,15 +221,6 @@ export function B50Panel({ region, summary, nearMiss, dataVersion, accountName, 
           </button>
         </div>
       </div>
-
-      {nearMiss.length > 0 && onAddNearMiss && (
-        <div className="b50-nearmiss-bar">
-          <span>{t("发现 {count} 首临门一脚谱面", { count: nearMiss.length })}</span>
-          <button type="button" className="button" onClick={onAddNearMiss}>
-            {t("一键加入练曲清单")}
-          </button>
-        </div>
-      )}
 
       <div className="task-actions export-actions">
         <button
