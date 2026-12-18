@@ -38,6 +38,7 @@ export interface ChartEntry extends Chart {
   jacket: string | null;
   aliases: string[];
   searchText: string;
+  searchCompact?: string;
 }
 
 export interface Catalog {
@@ -96,8 +97,31 @@ export async function loadCatalog(region: Region, signal: AbortSignal): Promise<
   return catalog;
 }
 
+const ZERO_WIDTH_RE = /[\u200b-\u200f\u2060\ufeff]/g;
+const COMPACT_STRIP_RE = /[\s\p{P}\p{S}]+/gu;
+
+const DIFF_PREFIX_MAP: Record<string, number | "utage"> = {
+  绿: 0,
+  黄: 1,
+  红: 2,
+  紫: 3,
+  白: 4,
+  宴: "utage",
+};
+
+const TYPE_PREFIXES: Array<[string, ChartType]> = [
+  ["标准", "standard"],
+  ["std", "standard"],
+  ["标", "standard"],
+  ["dx", "dx"],
+];
+
 export function normalizeQuery(value: string) {
-  return foldSearchText(value.normalize("NFKC").toLowerCase().trim());
+  return foldSearchText(value.replace(ZERO_WIDTH_RE, "").normalize("NFKC").toLowerCase().trim());
+}
+
+export function compactSearchText(normalized: string) {
+  return normalized.replace(COMPACT_STRIP_RE, "");
 }
 
 export function queryTokens(value: string) {
@@ -105,9 +129,47 @@ export function queryTokens(value: string) {
   return normalized ? normalized.split(/\s+/).filter(Boolean) : [];
 }
 
+function matchesText(entry: ChartEntry, term: string) {
+  if (!term) return false;
+  if (entry.searchText.includes(term)) return true;
+  const compact = compactSearchText(term);
+  if (compact.length < 2) return false;
+  const haystack = entry.searchCompact ?? compactSearchText(entry.searchText);
+  return haystack.includes(compact);
+}
+
+function matchesDiffPrefix(entry: ChartEntry, diff: number | "utage") {
+  if (diff === "utage") return entry.type === "utage" || entry.type === "utage2p";
+  return entry.difficultyIndex === diff;
+}
+
+function matchesPrefixedToken(entry: ChartEntry, token: string): boolean {
+  const diffTarget = token.length >= 2 ? DIFF_PREFIX_MAP[token[0]] : undefined;
+  if (diffTarget !== undefined && matchesDiffPrefix(entry, diffTarget)) {
+    const rest = token.slice(1);
+    if (matchesText(entry, rest)) return true;
+    for (const [prefix, chartType] of TYPE_PREFIXES) {
+      if (rest.startsWith(prefix) && rest.length > prefix.length && entry.type === chartType) {
+        if (matchesText(entry, rest.slice(prefix.length))) return true;
+      }
+    }
+  }
+  for (const [prefix, chartType] of TYPE_PREFIXES) {
+    if (token.startsWith(prefix) && token.length > prefix.length && entry.type === chartType) {
+      const rest = token.slice(prefix.length);
+      if (matchesText(entry, rest)) return true;
+      const nestedDiff = rest.length >= 2 ? DIFF_PREFIX_MAP[rest[0]] : undefined;
+      if (nestedDiff !== undefined && matchesDiffPrefix(entry, nestedDiff) && matchesText(entry, rest.slice(1))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function matchesQuery(entry: ChartEntry, tokens: string[]) {
   if (!tokens.length) return true;
-  return tokens.every((token) => entry.searchText.includes(token));
+  return tokens.every((token) => matchesText(entry, token) || matchesPrefixedToken(entry, token));
 }
 
 export function normalizeGenre(genre: string | null) {
@@ -121,11 +183,13 @@ export function catalogEntries(catalog: Catalog): ChartEntry[] {
   return catalog.songs.flatMap(({ id, title, artist, genre, jacket, aliases, charts }) => {
     const normalizedGenre = normalizeGenre(genre);
     const baseSearchText = normalizeQuery([title, artist, ...aliases].join("\n"));
+    const baseSearchCompact = compactSearchText(baseSearchText);
     return charts.map((chart) => {
       const key = JSON.stringify([catalog.region, id, chart.type, chart.difficultyIndex ?? chart.difficulty]);
       const sortedTags = sortChartTagIds(chart.tags);
       const tagSearch = sortedTags.length ? normalizeQuery(chartTagSearchText(sortedTags)) : "";
       const searchText = tagSearch ? `${baseSearchText}\n${tagSearch}` : baseSearchText;
+      const searchCompact = tagSearch ? `${baseSearchCompact}${compactSearchText(tagSearch)}` : baseSearchCompact;
       return {
         ...chart,
         tags: sortedTags.length ? sortedTags : undefined,
@@ -138,6 +202,7 @@ export function catalogEntries(catalog: Catalog): ChartEntry[] {
         jacket,
         aliases,
         searchText,
+        searchCompact,
       };
     });
   }).sort(compareCharts);

@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 import gzip
 import hashlib
+import html
 import json
 import math
 from pathlib import Path
@@ -19,7 +20,10 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "public" / "catalog"
+CUSTOM_ALIASES_PATH = ROOT / "data" / "custom-aliases.json"
 REGIONAL_TZ = timezone(timedelta(hours=8))
+ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u2060\ufeff\x00-\x1f\x7f]")
+JUNK_ALIASES = {"", "-", "null", "none", "undefined", "nan"}
 SOURCES = {
     "lxns": "https://maimai.lxns.net/api/v0/maimai/song/list?notes=true",
     "lxnsAliases": "https://maimai.lxns.net/api/v0/maimai/alias/list",
@@ -49,32 +53,145 @@ JP_GENRES = {
 }
 
 
-def fetch(source):
+def fetch(source, retries=2):
     url = SOURCES[source]
-    request = Request(url, headers={
-        "User-Agent": "MaiPick catalog sync",
-        "Accept-Encoding": "gzip",
-    })
-    deadline = monotonic() + 60
-    with urlopen(request, timeout=20) as response:
-        body = bytearray()
-        while chunk := response.read1(64 * 1024):
-            if monotonic() > deadline:
-                raise TimeoutError(f"Catalog download timed out: {url}")
-            body.extend(chunk)
-        modified = response.headers.get("Last-Modified")
-        if response.headers.get("Content-Encoding") == "gzip":
-            body = gzip.decompress(body)
-    return json.loads(body), {
-        "url": url,
-        "fetchedAt": datetime.now(timezone.utc).isoformat(),
-        "updatedAt": modified,
-        "sha256": hashlib.sha256(body).hexdigest(),
-    }
+    last_error = None
+    for _ in range(retries + 1):
+        try:
+            request = Request(url, headers={
+                "User-Agent": "MaiPick catalog sync",
+                "Accept-Encoding": "gzip",
+            })
+            deadline = monotonic() + 60
+            with urlopen(request, timeout=25) as response:
+                body = bytearray()
+                while chunk := response.read(64 * 1024):
+                    if monotonic() > deadline:
+                        raise TimeoutError(f"Catalog download timed out: {url}")
+                    body.extend(chunk)
+                modified = response.headers.get("Last-Modified")
+                if response.headers.get("Content-Encoding") == "gzip":
+                    body = gzip.decompress(body)
+            return json.loads(body), {
+                "url": url,
+                "fetchedAt": datetime.now(timezone.utc).isoformat(),
+                "updatedAt": modified,
+                "sha256": hashlib.sha256(body).hexdigest(),
+            }
+        except Exception as exc:
+            last_error = exc
+    raise last_error
 
 
 def optional_text(value):
     return value.strip() if isinstance(value, str) and value.strip() not in ("", "-") else None
+
+
+def clean_alias(value):
+    if not isinstance(value, str):
+        return None
+    text = ZERO_WIDTH_RE.sub("", html.unescape(value))
+    text = " ".join(text.split()).strip()
+    if not text or len(text) > 80 or text.lower() in JUNK_ALIASES:
+        return None
+    return text
+
+
+def normalized_song_ids(raw_id):
+    try:
+        sid = int(str(raw_id).strip())
+    except (TypeError, ValueError):
+        return ()
+    ids = [str(sid)]
+    if 10000 <= sid < 100000:
+        ids.append(str(sid % 10000))
+    return tuple(ids)
+
+
+def ingest_alias_payload(payload, by_id, by_title):
+    rows = 0
+    raw_count = 0
+
+    def add_entry(song_id, title, aliases):
+        cleaned = [c for a in (aliases or ()) if (c := clean_alias(a))]
+        if not cleaned:
+            return 0
+        for sid in normalized_song_ids(song_id):
+            by_id[sid].update(cleaned)
+        if key := party_identity(title or ""):
+            by_title[key].update(cleaned)
+        return len(cleaned)
+
+    if isinstance(payload, dict) and isinstance(payload.get("aliases"), list):
+        for row in payload["aliases"]:
+            rows += 1
+            raw_count += add_entry(row.get("song_id"), None, row.get("aliases"))
+    elif isinstance(payload, dict) and isinstance(payload.get("content"), list):
+        for row in payload["content"]:
+            rows += 1
+            raw_count += add_entry(row.get("SongID"), row.get("Name"), row.get("Alias"))
+    elif isinstance(payload, list):
+        for row in payload:
+            if not isinstance(row, dict):
+                continue
+            rows += 1
+            if "Alias" in row:
+                raw_count += add_entry(row.get("SongID"), row.get("Name"), row.get("Alias"))
+            elif "aliases" in row:
+                raw_count += add_entry(row.get("song_id"), row.get("title"), row.get("aliases"))
+    elif isinstance(payload, dict) and ("byTitle" in payload or "byId" in payload):
+        for title, alias_list in payload.get("byTitle", {}).items():
+            rows += 1
+            raw_count += add_entry(None, title, alias_list)
+        for sid, alias_list in payload.get("byId", {}).items():
+            rows += 1
+            raw_count += add_entry(sid, None, alias_list)
+    return rows, raw_count
+
+
+def collect_aliases(include_lxns=False, extra_alias_files=()):
+    by_id = defaultdict(set)
+    by_title = defaultdict(set)
+    stats = {}
+    sources_to_fetch = (("lxnsAliases",) if include_lxns else ()) + ("yuzuchanAliases",)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = {name: pool.submit(fetch, name) for name in sources_to_fetch}
+        for name, fut in futures.items():
+            try:
+                data, meta = fut.result()
+                rows, raw_count = ingest_alias_payload(data, by_id, by_title)
+                stats[name] = {"status": "ok", "url": meta["url"], "rows": rows, "rawAliases": raw_count}
+            except Exception as exc:
+                stats[name] = {"status": "error", "error": str(exc)}
+    for file_path in extra_alias_files:
+        p = Path(file_path)
+        data = json.loads(p.read_text(encoding="utf-8"))
+        rows, raw_count = ingest_alias_payload(data, by_id, by_title)
+        stats[p.name] = {"status": "ok", "rows": rows, "rawAliases": raw_count}
+    if CUSTOM_ALIASES_PATH.exists():
+        data = json.loads(CUSTOM_ALIASES_PATH.read_text(encoding="utf-8"))
+        rows, raw_count = ingest_alias_payload(data, by_id, by_title)
+        stats["customAliases"] = {"status": "ok", "rows": rows, "rawAliases": raw_count}
+    return by_id, by_title, stats
+
+
+def merge_all_aliases(cn_songs, jp_songs, by_id, by_title):
+    for song in (*cn_songs, *jp_songs):
+        key = party_identity(song["title"])
+        cleaned_existing = [c for a in song.get("aliases", []) if (c := clean_alias(a))]
+        song["aliases"] = cleaned_existing
+        if key:
+            by_title[key].update(cleaned_existing)
+        for sid in normalized_song_ids(song["id"]):
+            by_id[sid].update(cleaned_existing)
+    for song in (*cn_songs, *jp_songs):
+        combined = set(song.get("aliases", []))
+        for sid in normalized_song_ids(song["id"]):
+            combined.update(by_id.get(sid, ()))
+        if key := party_identity(song["title"]):
+            combined.update(by_title.get(key, ()))
+        combined.discard(song["title"])
+        song["aliases"] = sorted(combined)
 
 
 def positive(value):
@@ -431,8 +548,26 @@ def write_snapshot(path, snapshot):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="Replace the local snapshots after validation")
+    parser.add_argument("--aliases-only", action="store_true", help="Refresh and enrich aliases on existing cn.json/jp.json without re-fetching charts")
+    parser.add_argument("--extra-alias-file", action="append", default=[], help="Additional local alias JSON file(s) to merge")
     parser.add_argument("--cn-version", type=int, default=None, help="Explicit LXNS CN version code, e.g. 26000 for 舞萌DX 2027")
     args = parser.parse_args()
+
+    if args.aliases_only:
+        cn_path = OUTPUT / "cn.json"
+        jp_path = OUTPUT / "jp.json"
+        cn_snap = json.loads(cn_path.read_text(encoding="utf-8"))
+        jp_snap = json.loads(jp_path.read_text(encoding="utf-8"))
+        by_id, by_title, alias_stats = collect_aliases(include_lxns=True, extra_alias_files=args.extra_alias_file)
+        merge_all_aliases(cn_snap["songs"], jp_snap["songs"], by_id, by_title)
+        validate(cn_snap)
+        validate(jp_snap)
+        print(json.dumps({"aliasSources": alias_stats}, ensure_ascii=False, indent=2))
+        if args.write:
+            write_snapshot(cn_path, cn_snap)
+            write_snapshot(jp_path, jp_snap)
+        return
+
     if args.cn_version is not None:
         SOURCES["lxns"] = f'{SOURCES["lxns"]}&version={args.cn_version}'
     # The two LXNS endpoints share a host. Request them sequentially.
@@ -480,29 +615,8 @@ def main():
     official_additions = merge_official_jp(sega, jp_songs, previous_jp)
     attach_tags(cn_songs)
     attach_tags(jp_songs)
-    yuzuchan_rows = []
-    try:
-        yz_data, _ = fetch("yuzuchanAliases")
-        yuzuchan_rows = yz_data.get("content", []) if isinstance(yz_data, dict) else []
-    except Exception:
-        pass
-    merged_aliases = defaultdict(set)
-    for song in (*cn_songs, *jp_songs):
-        key = party_identity(song["title"])
-        for alias in song.get("aliases", []):
-            if text := optional_text(alias):
-                merged_aliases[key].add(text)
-    for row in yuzuchan_rows:
-        key = party_identity(row.get("Name", ""))
-        if not key:
-            continue
-        for alias in row.get("Alias", []):
-            if text := optional_text(alias):
-                merged_aliases[key].add(text)
-    for song in (*cn_songs, *jp_songs):
-        combined = set(song.get("aliases", [])) | merged_aliases.get(party_identity(song["title"]), set())
-        combined.discard(song["title"])
-        song["aliases"] = sorted(combined)
+    by_id, by_title, alias_stats = collect_aliases(include_lxns=False, extra_alias_files=args.extra_alias_file)
+    merge_all_aliases(cn_songs, jp_songs, by_id, by_title)
     snapshots = {
         "cn": {
             "sources": {"catalog": cn_source, "aliases": alias_source, "history": history_sources, "tags": tags_source},
@@ -521,6 +635,7 @@ def main():
         path = OUTPUT / f"{region}.json"
         previous = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
         report[region] = summarize(snapshot, previous)
+    report["aliasSources"] = alias_stats
     report["segaUpstreamVerification"] = upstream_comparison
     report["cnHistoricalChartAdditions"] = historical_additions
     report["officialChartAdditions"] = official_additions

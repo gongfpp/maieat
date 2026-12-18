@@ -233,6 +233,51 @@ test("Chinese search: matches merged aliases and folds Japanese/Traditional kanj
   assert.ok(searchTitles("脑浆").has("脳漿炸裂ガール"), "searching 脑浆 should fold 脳漿 to 脑浆");
 });
 
+test("Chinese slang search: multi-source aliases, compact matching, and difficulty/type prefixes", () => {
+  const cn = JSON.parse(readFileSync(new URL("../public/catalog/cn.json", import.meta.url), "utf8"));
+  const entries = catalogEntries(cn);
+  const searchEntries = (q) => entries.filter((e) => matchesQuery(e, queryTokens(q)));
+  const searchTitles = (q) => new Set(searchEntries(q).map((e) => e.title));
+
+  // Multi-source community slang & formerly zero-alias songs
+  assert.ok(searchTitles("炮姐").has("only my railgun"), "searching 炮姐 should find only my railgun");
+  assert.ok(searchTitles("黑皇帝").has("the EmpErroR"), "searching 黑皇帝 should find the EmpErroR");
+  assert.ok(searchTitles("土皇帝").has("the EmpErroR"), "searching 土皇帝 should find the EmpErroR");
+  assert.ok(searchTitles("家里进狼了").has("Λzure Vixen"), "searching 家里进狼了 should find Λzure Vixen");
+  assert.ok(searchTitles("为你守墓").has("躯樹の墓守"), "searching 为你守墓 should find 躯樹の墓守");
+  assert.ok(searchTitles("墓碑").has("躯樹の墓守"), "searching 墓碑 should find 躯樹の墓守");
+  assert.ok(searchTitles("初音消失").has("初音ミクの消失"), "searching 初音消失 should find 初音ミクの消失");
+  assert.ok(searchTitles("新宝岛").has("新宝島"), "searching 新宝岛 should find 新宝島");
+  assert.ok(searchTitles("红莲华").has("紅蓮華"), "searching 红莲华 should find 紅蓮華");
+  assert.ok(searchTitles("龙女仆").has("青空のラプソディ"), "searching 龙女仆 should find 青空のラプソディ");
+  assert.ok(searchTitles("小埋").has("かくしん的☆めたまるふぉ～ぜっ！"), "searching 小埋 should find Umaru OP");
+
+  // Space/punctuation-free compact matching
+  assert.ok(searchTitles("badapple").has("Bad Apple!! feat.nomico"), "compact badapple should match Bad Apple!!");
+  assert.ok(searchTitles("onlymyrailgun").has("only my railgun"), "compact onlymyrailgun should match only my railgun");
+
+  // Difficulty-color prefix slang (绿/黄/红/紫/白/宴)
+  const whitePan = searchEntries("白潘");
+  assert.ok(whitePan.some((e) => e.title === "PANDORA PARADOXXX" && e.difficultyIndex === 4), "白潘 should match PANDORA PARADOXXX Re:MASTER");
+  assert.ok(whitePan.every((e) => e.difficultyIndex === 4), "白潘 should filter to Re:MASTER charts");
+
+  const purplePan = searchEntries("紫潘");
+  assert.ok(purplePan.some((e) => e.title === "PANDORA PARADOXXX" && e.difficultyIndex === 3), "紫潘 should match PANDORA PARADOXXX MASTER");
+
+  const whiteEmp = searchEntries("白皇帝");
+  assert.ok(whiteEmp.some((e) => e.title === "the EmpErroR" && e.difficultyIndex === 4), "白皇帝 should match the EmpErroR Re:MASTER");
+
+  const purpleSick = searchEntries("紫病女");
+  assert.ok(purpleSick.some((e) => e.title === "Grievous Lady" && e.difficultyIndex === 3), "紫病女 should match Grievous Lady MASTER");
+
+  const utageUmiyuri = searchEntries("宴海底谭");
+  assert.ok(utageUmiyuri.some((e) => e.title.includes("ウミユリ海底譚") && e.type.startsWith("utage")), "宴海底谭 should match utage ウミユリ海底譚");
+
+  // Chart-type prefix slang (标/dx/std)
+  const stdNok = searchEntries("标夜骑");
+  assert.ok(stdNok.some((e) => e.title === "ナイト・オブ・ナイツ" && e.type === "standard"), "标夜骑 should match standard Night of Knights");
+});
+
 test("qrcode: encodes share URL into valid ISO/IEC 18004 matrix with finder patterns", () => {
   const url = new URL(`/s/${"A".repeat(43)}`, siteUrl).href;
   const qr = encodeQr(url);
