@@ -145,7 +145,7 @@ export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: 
             <span className="hero-poster-title">{t("推荐你吃这些歌！")}</span>
           </span>
           <span className="hero-poster-cta">
-            <span>{t("点击看完整示例")}</span>
+            <span>{t("完整示例")}</span>
             <Icon name="arrow" size={12}/>
           </span>
         </span>
@@ -209,9 +209,6 @@ export function ExamplePosterDialog({ region, catalog, open, onOpen, onClose }: 
           <button type="button" className="button" onClick={onClose}>{t("关闭")}</button>
         </header>
         <div className="modal-content">
-          <p className="modal-lead">
-            {t("在曲库勾选谱面、写完推荐理由和标签后，点底部「生成推荐图」就会自动排版成这样的 PNG 长图。")}
-          </p>
           {preview ? (
             <a className="poster-original" href={preview.url} target="_blank" rel="noreferrer" aria-label={t("查看推荐图原图")}>
               <img

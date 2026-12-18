@@ -754,7 +754,7 @@ export function App() {
             </div>
           )}
           <div className="sister-link">
-            <span>{t("姊妹项目")}</span>
+            <span>{t("顺手试试")}</span>
             <a href={sisterProjectUrl} target="_blank" rel="noopener">{t("1PC · 模拟出勤抽卡与 B50")} <span aria-hidden="true">↗</span></a>
           </div>
           <div className="sidebar-qq">
@@ -986,7 +986,6 @@ export function App() {
                 <p aria-live="polite">
                   {filtered.length === 1 ? t("共 1 张谱面") : t("共 {count} 张谱面", { count: number.format(filtered.length) })}
                   <strong className="sr-only">{number.format(filtered.length)}</strong>
-                  <span className="results-hint">{t("点击卡片或勾选框加入下方清单")}</span>
                 </p>
                 <label className="sort-control">
                   <span>{t("排序")}</span>
@@ -1154,7 +1153,7 @@ export function App() {
           </div>
           {collection.entries.length === 0 ? (
             <div className="collection-preview">
-              <span className="collection-empty-hint">{t("勾选上方谱面加入清单，即可写评语并生成推荐长图")}</span>
+              <span className="collection-empty-hint">{t("尚未选择谱面")}</span>
             </div>
           ) : (
             <div className="collection-preview" aria-hidden="true">

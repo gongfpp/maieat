@@ -118,7 +118,6 @@ export function FeedbackWidget({ region, open, onClose }: { region: Region; open
               <button type="button" className="button" onClick={close}>{t("关闭")}</button>
             </header>
             <div className="modal-content">
-              <p className="modal-lead">{t("遇到问题、发现曲库/定数有误，或有功能建议都可以告诉我们。")}</p>
               <div className="feedback-qq-box">
                 <img
                   className="feedback-qq-qr"
@@ -129,7 +128,6 @@ export function FeedbackWidget({ region, open, onClose }: { region: Region; open
                 />
                 <div className="feedback-qq-info">
                   <span>{t("QQ 反馈群")}：<strong>{feedbackQqGroup}</strong></span>
-                  <small>{t("扫码或复制群号加入，反馈更及时")}</small>
                   <button type="button" className="button" onClick={() => void copyQqGroup()}>
                     {qqCopied ? t("已复制") : t("复制群号")}
                   </button>

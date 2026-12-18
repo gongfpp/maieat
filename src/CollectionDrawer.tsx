@@ -398,7 +398,7 @@ export function CollectionDrawer({
                         const fc = fcLabel(snap.fc);
                         return (
                           <small className="imported-score">
-                            {t("个人达成率")} {snap.achievement.toFixed(4)}%{fc ? ` · ${fc}` : ""}{rt !== null ? ` · Rt ${rt}` : ""}
+                            {snap.achievement.toFixed(4)}%{fc ? ` · ${fc}` : ""}{rt !== null ? ` · Rt ${rt}` : ""}
                           </small>
                         );
                       })()}

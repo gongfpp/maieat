@@ -300,7 +300,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
       </div>
       <div className="poster-title-field">
         <div className="poster-title-head">
-          <label htmlFor="poster-title-input">{t("推荐图标题")}</label>
+          <label htmlFor="poster-title-input">{t("标题")}</label>
           {customTitle !== null && (
             <button type="button" className="text-button" onClick={resetCustomTitle}>{t("恢复默认")}</button>
           )}
@@ -315,7 +315,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
         />
       </div>
       <div className="poster-sort-field">
-        <label htmlFor="poster-sort-select">{t("推荐图排序")}</label>
+        <label htmlFor="poster-sort-select">{t("排序")}</label>
         <select
           id="poster-sort-select"
           value={effectiveSort}
@@ -345,7 +345,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
               checked={includeScores}
               onChange={(event) => setIncludeScores(event.target.checked)}
             />
-            {t("在推荐图中显示个人成绩")}
+            {t("显示个人成绩")}
           </label>
         )}
         {hasAnyChartTags && (
@@ -364,7 +364,7 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
             checked={includeQr}
             onChange={(event) => setIncludeQr(event.target.checked)}
           />
-          {t("附带歌单二维码（扫码查看清单）")}
+          {t("附带歌单二维码")}
         </label>
         {hasAnyScore && (
           <label className="status-filter poster-score-toggle">
@@ -383,11 +383,6 @@ export function PosterPanel({ entries, preferredRegion, accountName, scores, cat
             setActive(group.region); setNotice(""); setCopied(false); setPreviewHidden(false);
           }}>{t(regions[group.region])}</button>)}
       </div>}
-      {hasAnyScore && (
-        <p className="poster-score-notice" data-included={includeScores}>
-          {includeScores ? t("当前推荐图将包含个人成绩") : t("当前推荐图不含个人成绩")}
-        </p>
-      )}
       <div className="task-actions export-actions">
         <button type="button" className="button primary" data-downloaded={downloaded} disabled={!poster || busy}
           onClick={() => {

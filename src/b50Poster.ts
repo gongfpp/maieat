@@ -431,10 +431,8 @@ export async function createB50Poster(
 
   // Stat pills row with strict right-boundary check so pills never overlap the Rating plate
   const pills = [
-    `B35 ${summary.b35Total} (${summary.b35.length}/35)`,
-    `B15 ${summary.b15Total} (${summary.b15.length}/15)`,
-    summary.b35Floor !== null ? t("B35 地板 {rt}", { rt: summary.b35Floor }) : t("B35 未满"),
-    summary.b15Floor !== null ? t("B15 地板 {rt}", { rt: summary.b15Floor }) : t("B15 未满"),
+    `B35 ${summary.b35Total}`,
+    `B15 ${summary.b15Total}`,
     ...(summary.apCount > 0 ? [`AP+1 ×${summary.apCount}`] : []),
   ];
   let px = hx + 26;
@@ -495,7 +493,7 @@ export async function createB50Poster(
     b35Top,
     "#126954",
     t("Best 35 · 旧曲"),
-    `${summary.b35Total} Rt  ·  ${summary.b35.length}/35${summary.b35Floor !== null ? `  ·  Floor ${summary.b35Floor}` : ""}`,
+    `${summary.b35Total} Rt  ·  ${summary.b35.length}/35${summary.b35Floor !== null ? `  ·  ${t("地板 {rt}", { rt: summary.b35Floor })}` : ""}`,
   );
   const cards: PosterImage["cards"] = [];
   const b35Slots = Math.max(summary.b35.length, Math.min(35, b35Rows * cols));
@@ -520,7 +518,7 @@ export async function createB50Poster(
     b15Top,
     "#d99b00",
     t("Best 15 · 新歌"),
-    `${summary.b15Total} Rt  ·  ${summary.b15.length}/15${summary.b15Floor !== null ? `  ·  Floor ${summary.b15Floor}` : ""}${poolNote}`,
+    `${summary.b15Total} Rt  ·  ${summary.b15.length}/15${summary.b15Floor !== null ? `  ·  ${t("地板 {rt}", { rt: summary.b15Floor })}` : ""}${poolNote}`,
   );
   const b15Slots = Math.max(summary.b15.length, Math.min(15, b15Rows * cols));
   for (let i = 0; i < b15Slots; i++) {

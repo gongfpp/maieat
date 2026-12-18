@@ -226,7 +226,7 @@ export function B50Panel({ region, summary, nearMiss, dataVersion, accountName, 
 
       {nearMiss.length > 0 && onAddNearMiss && (
         <div className="b50-nearmiss-bar">
-          <span>{t("发现 {count} 首临门一脚谱面（差一点 SSS+ 或 AP+1）", { count: nearMiss.length })}</span>
+          <span>{t("发现 {count} 首临门一脚谱面", { count: nearMiss.length })}</span>
           <button type="button" className="button" onClick={onAddNearMiss}>
             {t("一键加入练曲清单")}
           </button>
