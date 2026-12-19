@@ -232,9 +232,8 @@ export default defineConfig(({ mode, command }) => {
           this.emitFile({ type: "asset", fileName: `${path.slice(1)}index.html`, source });
         }
         const paths = [...new Set(["/", ...localeOrder.map((code) => localeMeta[code].homePath), ...pages.keys()])];
-        const lastmod = new Date().toISOString().slice(0, 10);
         const locations = paths.map((path) =>
-          `<url><loc>${new URL(path, home).href}</loc><lastmod>${lastmod}</lastmod></url>`).join("\n");
+          `<url><loc>${new URL(path, home).href}</loc></url>`).join("\n");
         this.emitFile({ type: "asset", fileName: "robots.txt",
           source: `User-agent: *\nDisallow: /api/\nSitemap: ${home}sitemap.xml\n# LLM context: ${home}llms.txt\n` });
         this.emitFile({ type: "asset", fileName: "llms.txt", source: buildLlmsTxt(home) });
