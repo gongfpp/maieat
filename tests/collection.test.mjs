@@ -176,7 +176,7 @@ test("account deletion requires the displayed account and its correct password",
   assert.equal((await fetch(secondShare)).status, 200);
 
   await page.reload();
-  await button(page, "账号");
+  await button(page, "云端同步");
   await page.getByText("delete_second", { exact: true }).waitFor();
   await button(page, "删除账号");
   assert.equal((await confirmDeletion("incorrect-test-password")).status(), 401);
