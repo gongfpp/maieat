@@ -1,7 +1,7 @@
 {
   "rewrites": [
-    { "source": "/s/:token", "destination": "/index.html" },
-    { "source": "/s/:token/", "destination": "/index.html" }
+    { "source": "/s/:token", "destination": "/share.html" },
+    { "source": "/s/:token/", "destination": "/share.html" }
   ],
   "headers": [
     { "source": "/*", "headers": [{ "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }] },

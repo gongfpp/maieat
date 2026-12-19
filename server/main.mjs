@@ -258,7 +258,7 @@ const server = createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") throw new RequestError(405, "不支持此请求。");
     const isShare = /^\/s\/[A-Za-z0-9_-]+\/?$/.test(path);
     if (isShare) res.setHeader("X-Robots-Tag", "noindex");
-    const localPath = isShare ? "/index.html" : path.endsWith("/") ? `${path}index.html` : path;
+    const localPath = isShare ? "/share.html" : path.endsWith("/") ? `${path}index.html` : path;
     const file = resolve(publicDir, `.${localPath}`);
     if (!file.startsWith(publicDir + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
       throw new RequestError(404, "页面不存在。");

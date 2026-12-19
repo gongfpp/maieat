@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { defineConfig, loadEnv } from "vite";
 import { homeCopy } from "./src/home-copy";
@@ -94,6 +95,15 @@ function replaceMeta(html: string, field: string, value: string) {
   return html.replace(pattern, `$1${escapeHtml(value)}$2`);
 }
 
+function serveSharePage(req: IncomingMessage, res: ServerResponse, next: () => void) {
+  const path = (req.url ?? "/").split("?", 1)[0];
+  if (/^\/s\/[A-Za-z0-9_-]+\/?$/.test(path)) {
+    req.url = "/share.html";
+    res.setHeader("X-Robots-Tag", "noindex");
+  }
+  next();
+}
+
 export default defineConfig(({ mode, command }) => {
   // A single ID → content hash table avoids thousands of eager JS asset imports.
   const jackets = new Map<string, string>();
@@ -162,6 +172,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     define: { __CN_JACKETS__: JSON.stringify(jacketIndex.cn), __JP_JACKETS__: JSON.stringify(jacketIndex.jp) },
     server: { proxy: { "/api": { target: "http://127.0.0.1:8787" } } },
+    build: { rollupOptions: { input: ["index.html", "share.html"] } },
     plugins: [{
       name: "maieat-site-address",
       buildStart() {
@@ -170,7 +181,14 @@ export default defineConfig(({ mode, command }) => {
           this.emitFile({ type: "asset", fileName: `assets/jackets/${hash}.webp`, source: readFileSync(path) });
         }
       },
-      transformIndexHtml(html) {
+      transformIndexHtml(html, { path }) {
+        if (path === "/share.html") {
+          return {
+            html,
+            tags: socialTags(home, "推荐清单 | maieat", "查看 maieat 的只读谱面推荐清单。")
+              .filter((attrs) => attrs.property !== "og:url").map((attrs) => ({ tag: "meta", attrs })),
+          };
+        }
         return {
           html: html.replaceAll("{{HOME_HEADING}}", escapeHtml(zh.heading))
             .replace("{{HOME_DESCRIPTION}}", escapeHtml(zhDescription))
@@ -193,6 +211,7 @@ export default defineConfig(({ mode, command }) => {
         };
       },
       configureServer(server) {
+        server.middlewares.use(serveSharePage);
         server.middlewares.use((req, res, next) => {
           const path = new URL(req.url ?? "/", home).pathname;
           if (path === "/en/" || path === "/en" || path === "/ja/" || path === "/ja") {
@@ -204,6 +223,9 @@ export default defineConfig(({ mode, command }) => {
           res.setHeader("Content-Type", "text/html; charset=utf-8");
           res.end(req.method === "HEAD" ? undefined : page);
         });
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(serveSharePage);
       },
       generateBundle(_options, bundle) {
         for (const [path, source] of pages) {

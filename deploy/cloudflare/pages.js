@@ -39,13 +39,13 @@ export default {
       }
     }
     if (/^\/s\/[A-Za-z0-9_-]{43}\/?$/.test(url.pathname)) {
-      const response = await env.ASSETS.fetch(new Request(new URL("/", url), request));
+      const response = await env.ASSETS.fetch(new Request(new URL("/share", url), request));
       const headers = new Headers(response.headers);
       headers.set("X-Robots-Tag", "noindex");
-      const shared = new Response(response.body, { status: response.status, headers });
-      return new HTMLRewriter().on('meta[property="og:url"]', {
-        element(meta) { meta.setAttribute("content", new URL(url.pathname, url.origin).href); },
-      }).transform(shared);
+      headers.set("Referrer-Policy", "no-referrer");
+      // Cloudflare's automatic Web Analytics injection respects no-transform.
+      headers.set("Cache-Control", "public, max-age=0, no-transform");
+      return new Response(response.body, { status: response.status, headers });
     }
     return env.ASSETS.fetch(request);
   },

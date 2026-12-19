@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import pagesWorker from "../deploy/cloudflare/pages.js";
 
 let browser, server, origin, temp;
 
@@ -235,10 +236,43 @@ test("score feedback counts unique bests and preserves four decimals in the list
   const shared = await (await ctx.request.get(api)).json();
   assert.equal(shared.entries[0].comment, "这条推荐要保留");
   assert.doesNotMatch(JSON.stringify(shared), /achievement|scoreSnapshot|100\.4999/);
+  const reader = await ctx.newPage();
+  const readShare = reader.waitForRequest(api);
+  await reader.goto(link + "?lang=en");
+  assert.equal(await (await readShare).headerValue("referer"), null);
+  await reader.getByText("这条推荐要保留", { exact: true }).waitFor();
   await button(p, "撤销");
   await button(p, "确认撤销");
   await p.getByText("分享已撤销。").waitFor();
   assert.equal((await ctx.request.get(api)).status(), 404);
+});
+
+test("public share HTML omits analytics and the share URL while home still loads analytics", async () => {
+  const token = "T".repeat(43);
+  const path = `/s/${token}/?lang=ja`;
+  const env = { ASSETS: { fetch(request) {
+    const { pathname } = new URL(request.url);
+    // Pages uses the extensionless URL for the generated root HTML asset.
+    assert.ok(["/", "/share"].includes(pathname));
+    return fetch(origin + (pathname === "/share" ? "/share.html" : "/"));
+  } } };
+  const fromWorker = path => pagesWorker.fetch(new Request("https://maieat.test" + path), env);
+  const cloudflareShare = await fromWorker(path);
+  assert.match(cloudflareShare.headers.get("cache-control"), /\bno-transform\b/);
+  assert.equal(cloudflareShare.headers.get("referrer-policy"), "no-referrer");
+  for (const response of [cloudflareShare, await fetch(origin + path)]) {
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-robots-tag"), "noindex");
+    const html = await response.text();
+    assert.doesNotMatch(html, /pvuv\.ai|cloudflareinsights\.com|og:url/);
+    assert.ok(!html.includes(token));
+    assert.match(html, /name="referrer" content="no-referrer"/);
+    assert.match(html, /<script type="module"[^>]*src="\/assets\//);
+  }
+  for (const response of [await fromWorker("/"), ...await Promise.all(["/", "/en/", "/ja/"].map(path => fetch(origin + path)))]) {
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<script[^>]*src="https:\/\/www\.pvuv\.ai\/f\.js"/);
+  }
 });
 
 test("scores for both full catalogs sync together and over-limit saves preserve the last revision", async t => {
