@@ -14,7 +14,8 @@ export function AccountPanel({ cloud }: { cloud: ReturnType<typeof useCloudColle
   const [confirmation, setConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [status, setStatus] = useState("");
-  const [deleting, setDeleting] = useState(false);
+  const [deletingAccountId, setDeletingAccountId] = useState<string | null>(null);
+  const account = cloud.account;
   const registering = mode === "register";
 
   async function run(action: () => Promise<unknown>) {
@@ -22,7 +23,7 @@ export function AccountPanel({ cloud }: { cloud: ReturnType<typeof useCloudColle
     try {
       await action();
       setMode("login");
-      setDeleting(false);
+      setDeletingAccountId(null);
       setPassword("");
       setConfirmation("");
       setShowPassword(false);
@@ -54,12 +55,12 @@ export function AccountPanel({ cloud }: { cloud: ReturnType<typeof useCloudColle
 
   return (
     <div className="task-panel">
-      {cloud.checkingSession ? <p role="status">{t("正在检查登录状态…")}</p> : cloud.account ? (
+      {cloud.checkingSession ? <p role="status">{t("正在检查登录状态…")}</p> : account ? (
         <>
           <div className="panel-callout">
             <p>{t("云端同步范围：推荐清单、排序、推荐理由、标签及已导入的个人成绩都会自动同步，换设备登录即可继续编辑。")}</p>
           </div>
-          <p>{t("当前账号")} <strong>{cloud.account.name}</strong></p>
+          <p>{t("当前账号")} <strong>{account.name}</strong></p>
           <p role="status">{cloud.conflict ? t("本地和云端各有一份清单。请选择要继续使用的版本。")
             : cloud.error || (cloud.pending ? t("云端同步中…") : t("已与云端同步。"))}</p>
           {cloud.guestDraft && !cloud.conflict && <>
@@ -76,14 +77,20 @@ export function AccountPanel({ cloud }: { cloud: ReturnType<typeof useCloudColle
               : <button className="button" type="button" disabled={cloud.busy || cloud.pending || cloud.conflict} onClick={() => void run(cloud.refresh)}>{t("检查云端更新")}</button>}
             <button className="button" type="button" disabled={cloud.busy || cloud.pending && !cloud.error} onClick={() => void run(() => cloud.signOut())}>{t("退出登录")}</button>
           </div>
-          {!deleting ? <button className="text-button" type="button" onClick={() => setDeleting(true)}>{t("删除账号")}</button>
-            : <form onSubmit={(event) => { event.preventDefault(); void run(() => cloud.signOut(password)); }}>
+          {deletingAccountId !== account.id ? <button className="text-button" type="button" onClick={() => {
+            setPassword("");
+            setDeletingAccountId(account.id);
+          }}>{t("删除账号")}</button>
+            : <form onSubmit={(event) => {
+              event.preventDefault();
+              if (!cloud.busy) void run(() => cloud.signOut({ accountId: deletingAccountId, password }));
+            }}>
               <label className="task-note">{t("确认密码以删除账号、云端清单和账号发布的链接")}
                 <input type="password" autoComplete="current-password" value={password}
                   onChange={(event) => setPassword(event.target.value)} required />
               </label>
               <div className="task-actions">
-                <button className="button" type="button" onClick={() => { setDeleting(false); setPassword(""); }}>{t("取消")}</button>
+                <button className="button" type="button" onClick={() => { setDeletingAccountId(null); setPassword(""); }}>{t("取消")}</button>
                 <button className="button danger" type="submit" disabled={cloud.busy}>{t("确认删除")}</button>
               </div>
             </form>}

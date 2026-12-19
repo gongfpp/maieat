@@ -43,9 +43,8 @@ export function cleanEntries(entries) {
   });
 }
 
-// A revision only identifies a snapshot within one account. The session cookie
-// can change in another tab while the editor still holds the previous list.
-export function requireCollectionOwner(input, accountId) {
+// The session cookie can change in another tab while the UI still shows the previous account.
+export function requireAccountOwner(input, accountId) {
   if (!input?.accountId || input.accountId !== accountId) {
     throw new RequestError(412, "登录状态已改变，请刷新页面后再同步。");
   }

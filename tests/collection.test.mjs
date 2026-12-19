@@ -130,6 +130,68 @@ test("owner changes invalidate stale editors and reject same-revision writes, in
   assert.ok(!merged.collection.entries.some(e => e.key === second.collection.entries[0].key));
 });
 
+test("account deletion requires the displayed account and its correct password", async t => {
+  const ctx = await setup(t);
+  const other = await setup(t);
+  const page = await open(ctx);
+  await pick(page, 0);
+  await signIn(page, "delete_first");
+  const first = await account(ctx);
+  const firstCookie = (await ctx.cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
+  const registration = await other.request.post(origin + "/api/register", { data: { name: "delete_second", password } });
+  assert.equal(registration.status(), 201);
+  const { account: { id: secondId } } = await registration.json();
+  assert.equal((await other.request.put(origin + "/api/collection", {
+    data: { accountId: secondId, revision: 0, collection: first.collection },
+  })).status(), 200);
+  const second = await account(other);
+  const sharePath = async context => {
+    const response = await context.request.post(origin + "/api/shares", { data: { entries: first.collection.entries } });
+    assert.equal(response.status(), 201);
+    return origin + "/api/share/" + (await response.json()).token;
+  };
+  const firstShare = await sharePath(ctx);
+  const secondShare = await sharePath(other);
+  const readFirst = async () => (await fetch(origin + "/api/account", { headers: { cookie: firstCookie } })).json();
+  const confirmDeletion = async (enteredPassword) => {
+    await page.getByLabel("确认密码以删除账号、云端清单和账号发布的链接").fill(enteredPassword);
+    const response = page.waitForResponse(result => result.url() === origin + "/api/account" && result.request().method() === "DELETE");
+    await button(page, "确认删除");
+    return response;
+  };
+
+  await button(page, "删除账号");
+  // Change the cookie without a storage event, as when another tab has yet to announce its login.
+  await ctx.addCookies(await other.cookies());
+  const mismatch = await confirmDeletion(password);
+  assert.equal(mismatch.request().postDataJSON().accountId, first.account.id);
+  assert.equal(mismatch.status(), 412);
+  await page.getByText("登录状态已改变，请刷新页面后再同步。", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "重新加载", exact: true }).waitFor();
+  assert.equal((await other.request.delete(origin + "/api/account", { data: { password } })).status(), 412);
+  assert.deepEqual(await readFirst(), first);
+  assert.deepEqual(await account(other), second);
+  assert.equal((await fetch(firstShare)).status, 200);
+  assert.equal((await fetch(secondShare)).status, 200);
+
+  await page.reload();
+  await button(page, "账号");
+  await page.getByText("delete_second", { exact: true }).waitFor();
+  await button(page, "删除账号");
+  assert.equal((await confirmDeletion("incorrect-test-password")).status(), 401);
+  await page.getByText("密码有误。", { exact: true }).waitFor();
+  assert.deepEqual(await account(other), second);
+  assert.equal((await fetch(secondShare)).status, 200);
+
+  assert.equal((await confirmDeletion(password)).status(), 200);
+  await page.locator("[name=username]").waitFor();
+  assert.deepEqual(await account(other), { account: null });
+  assert.equal((await fetch(secondShare)).status, 404);
+  assert.equal((await other.request.post(origin + "/api/login", { data: { name: "delete_second", password } })).status(), 401);
+  assert.deepEqual(await readFirst(), first);
+  assert.equal((await fetch(firstShare)).status, 200);
+});
+
 test("score feedback counts unique bests and preserves four decimals in the list and PNG", async t => {
   const ctx = await setup(t);
   const p = await open(ctx, "?q=Tell+Your+World&panel=import");

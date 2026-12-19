@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { RequestError, cleanCollection, cleanEntries, textField, requireCollectionOwner } from "../../server/validation.mjs";
+import { RequestError, cleanCollection, cleanEntries, textField, requireAccountOwner } from "../../server/validation.mjs";
 
 const derivePassword = promisify(scrypt);
 const dummyVerifier = Buffer.alloc(64);
@@ -113,7 +113,7 @@ async function loadCollection(db, id) {
 
 async function saveCollection(db, accountId, request) {
   const input = await body(request, 6 * 1024 * 1024);
-  requireCollectionOwner(input, accountId);
+  requireAccountOwner(input, accountId);
   const collection = cleanCollection(input.collection);
   const expected = input.revision;
   if (!Number.isSafeInteger(expected) || expected < 0 || expected === Number.MAX_SAFE_INTEGER) {
@@ -288,6 +288,7 @@ export class MaiPickApi extends DurableObject {
       if (!accountId) throw new RequestError(401, "请先登录。");
       const input = await body(request, 16 * 1024);
       this.rateLimit(request, "account", 12);
+      requireAccountOwner(input, accountId);
       const record = await db.prepare("SELECT salt, verifier FROM accounts WHERE id = ?").bind(accountId).first();
       if (!record) throw new RequestError(401, "请先登录。");
       const verifier = await derivePassword(textField(input.password, 256), record.salt, 64);

@@ -5,7 +5,7 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { RequestError, cleanCollection, cleanEntries, textField, requireCollectionOwner } from "./validation.mjs";
+import { RequestError, cleanCollection, cleanEntries, textField, requireAccountOwner } from "./validation.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const publicDir = resolve(root, "dist");
@@ -184,8 +184,10 @@ async function api(req, res, path) {
     if (!account) throw new RequestError(401, "请先登录。");
     rateLimit(req, "account", 12);
     const input = await body(req);
+    requireAccountOwner(input, account.id);
     const password = textField(input.password, 256);
     const record = db.prepare("SELECT salt, verifier FROM accounts WHERE id = ?").get(account.id);
+    if (!record) throw new RequestError(401, "请先登录。");
     const verifier = await derivePassword(password, record.salt, 64);
     if (!timingSafeEqual(verifier, Buffer.from(record.verifier, "hex"))) throw new RequestError(401, "密码有误。");
     db.prepare("DELETE FROM accounts WHERE id = ?").run(account.id);
@@ -197,7 +199,7 @@ async function api(req, res, path) {
     if (!account) throw new RequestError(401, "请先登录。");
     rateLimit(req, "collection", 30);
     const input = await body(req);
-    requireCollectionOwner(input, account.id);
+    requireAccountOwner(input, account.id);
     const collection = cleanCollection(input.collection);
     const current = loadCollection(account);
     if (input.revision !== current.revision) return json(res, 409, current);

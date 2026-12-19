@@ -296,20 +296,22 @@ export function useCloudCollection() {
     finally { setBusy(false); }
   }
 
-  async function signOut(password?: string) {
+  async function signOut(deletion?: { accountId: string; password: string }) {
     setBusy(true);
     try {
-      if (password === undefined) await api("logout", "POST");
-      else await api("account", "DELETE", { password });
-      const previous = owner.current;
+      if (deletion) await api("account", "DELETE", deletion);
+      else await api("logout", "POST");
       await connect({ account: null });
       announceOwner();
-      if (password !== undefined) {
+      if (deletion) {
         try {
-          localStorage.removeItem(collectionKey(previous));
-          localStorage.removeItem(bookmarkKey(previous));
+          localStorage.removeItem(collectionKey(deletion.accountId));
+          localStorage.removeItem(bookmarkKey(deletion.accountId));
         } catch { /* Account deletion already completed. */ }
       }
+    } catch (failure) {
+      if (deletion && failure instanceof ApiError && failure.status === 412) setSessionChanged(true);
+      throw failure;
     } finally {
       setBusy(false);
     }
