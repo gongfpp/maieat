@@ -275,6 +275,34 @@ test("public share HTML omits analytics and the share URL while home still loads
   }
 });
 
+test("worldwide song lookup searches normalized titles and aliases with filters and paging", async t => {
+  const ctx = await setup(t);
+  const page = await ctx.newPage();
+  await page.goto(origin + "/song-check/?q=" + encodeURIComponent("Ｈａｉ，Ｙｏｒｏｋｏｎｄｅ"));
+  const titles = page.locator("#song-results .song-title");
+  await titles.first().waitFor();
+  assert.equal(await titles.first().innerText(), "乐意效劳");
+
+  await page.locator("#song-query").fill("社畜歌");
+  await page.waitForURL(url => url.searchParams.get("q") === "社畜歌");
+  assert.equal(await titles.first().innerText(), "乐意效劳");
+  await page.locator("#song-region").selectOption("jp");
+  assert.equal(new URL(page.url()).searchParams.get("region"), "jp");
+  assert.equal(await titles.first().innerText(), "乐意效劳");
+
+  await page.locator("#song-query").fill("zzzzzz-no-maieat-match");
+  await page.locator("#song-query").press("Enter");
+  await page.locator("#song-empty").waitFor();
+  assert.equal(await titles.count(), 0);
+
+  await page.locator("#song-clear").click();
+  await titles.first().waitFor();
+  assert.equal(new URL(page.url()).search, "");
+  assert.equal(await titles.count(), 24);
+  await page.locator("#song-more").click();
+  assert.equal(await titles.count(), 48);
+});
+
 test("scores for both full catalogs sync together and over-limit saves preserve the last revision", async t => {
   const ctx = await setup(t);
   const { account } = await (await ctx.request.post(origin + "/api/register", { data: { name: "all_scores", password } })).json();

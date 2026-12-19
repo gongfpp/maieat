@@ -325,6 +325,7 @@
   function apply() {
     const normalized = normalize(input.value);
     const terms = normalized.split(" ").filter(Boolean);
+    const compactQuery = terms.length ? compact(normalized) : "";
     const region = regionSelect.value;
     const status = statusSelect.value;
     const scored = [];
@@ -339,7 +340,7 @@
         }
       }
       if (!matched) continue;
-      scored.push({ song, score: terms.length ? scoreSong(song, compact(normalized)) : 0 });
+      scored.push({ song, score: terms.length ? scoreSong(song, compactQuery) : 0 });
     }
     scored.sort((left, right) => right.score - left.score || collator.compare(left.song._display, right.song._display) || collator.compare(left.song.id, right.song.id));
     filtered = scored.map((entry) => entry.song);
