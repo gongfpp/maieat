@@ -1,6 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { request } from "node:http";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,7 +15,7 @@ before(async () => {
   temp = await mkdtemp(join(tmpdir(), "maieat-test-"));
   server = spawn(process.execPath, ["--experimental-sqlite", "server/main.mjs"], {
     env: { ...process.env, MAIPICK_DB: join(temp, "test.sqlite"), PORT: "0", MAIPICK_HOST: "127.0.0.1",
-      NODE_ENV: "test", MAIPICK_SHARE_ORIGIN: "" }, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
+      NODE_ENV: "test", MAIPICK_TRUST_PROXY: "1", MAIPICK_SHARE_ORIGIN: "" }, windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
   });
   const [line] = await once(server.stdout, "data", { signal: AbortSignal.timeout(10000) });
   origin = new URL(String(line).trim().split(" ")[1]).origin;
@@ -319,7 +320,11 @@ test("scores for both full catalogs sync together and over-limit saves preserve 
   });
   const total = Object.keys(scores).length;
   assert.ok(total > 12500);
-  assert.equal((await save(0)).status(), 200);
+  const payload = JSON.stringify({ accountId: account.id, revision: 0, collection: { scores, manualOrder: false, entries: [] } });
+  const full = payload + " ".repeat(6 * 1024 * 1024 - Buffer.byteLength(payload));
+  assert.equal((await ctx.request.put(origin + "/api/collection", {
+    data: full, headers: { "content-type": "application/json" },
+  })).status(), 200);
   for (let i = total; i < 50001; i++) scores[JSON.stringify(["cn", "test-" + i, "dx", 1])] = { source: "generic", achievement: 97 };
   const rejected = await save(1);
   assert.equal(rejected.status(), 413);
@@ -776,4 +781,28 @@ test("filter-bottom controls do not shift when toggled and poster QR opens share
   await sharePage.goto(qrUrls[0]);
   await sharePage.locator(".shared-card").first().waitFor();
   assert.equal(await sharePage.locator(".shared-card").count(), 2);
+});
+
+test("Node rejects oversized and throttled writes with only headers on the wire", async () => {
+  const headers = { "content-type": "application/json", "x-forwarded-for": "192.0.2.1" };
+  async function headersOnly(path, size) {
+    const req = request(origin + "/api/" + path, {
+      method: "POST", headers: { ...headers, "content-length": size },
+      signal: AbortSignal.timeout(3000),
+    });
+    try {
+      req.flushHeaders();
+      const [response] = await once(req, "response");
+      let body = "";
+      for await (const chunk of response) body += chunk;
+      return [response.statusCode, JSON.parse(body).error];
+    } finally { req.destroy(); }
+  }
+  assert.deepEqual(await headersOnly("login", 16385), [413, "清单太大。"]);
+  assert.deepEqual(await headersOnly("shares", 6 * 1024 * 1024 + 1), [413, "清单太大。"]);
+  for (let i = 0; i < 29; i++) {
+    const response = await fetch(origin + "/api/shares", { method: "POST", headers, body: "{}" });
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual(await headersOnly("shares", 2), [429, "请求过于频繁，请稍后再试。"]);
 });

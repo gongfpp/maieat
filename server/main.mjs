@@ -95,11 +95,10 @@ function rateLimit(req, group, max) {
   attempts.set(key, entry);
 }
 
-async function body(req) {
+async function body(req, maximum) {
   if (req.headers["content-type"]?.split(";")[0] !== "application/json") {
     throw new RequestError(415, "请提交 JSON。");
   }
-  const maximum = 6 * 1024 * 1024;
   if (Number(req.headers["content-length"]) > maximum) throw new RequestError(413, "清单太大。");
   const parts = [];
   let length = 0;
@@ -124,7 +123,7 @@ function loadCollection(account) {
 
 async function authenticate(req, res, registration) {
   rateLimit(req, "account", 12);
-  const input = await body(req);
+  const input = await body(req, 16 * 1024);
   const name = textField(input.name, 32).trim().toLowerCase();
   const password = textField(input.password, 256);
   if (!accountPattern.test(name) || password.length < 10) throw new RequestError(400, "账号需 3–32 个英文字母、数字或短横线、下划线，密码至少 10 个字符。");
@@ -183,7 +182,7 @@ async function api(req, res, path) {
   if (method === "DELETE" && path === "/api/account") {
     if (!account) throw new RequestError(401, "请先登录。");
     rateLimit(req, "account", 12);
-    const input = await body(req);
+    const input = await body(req, 16 * 1024);
     requireAccountOwner(input, account.id);
     const password = textField(input.password, 256);
     const record = db.prepare("SELECT salt, verifier FROM accounts WHERE id = ?").get(account.id);
@@ -198,7 +197,7 @@ async function api(req, res, path) {
   if (method === "PUT" && path === "/api/collection") {
     if (!account) throw new RequestError(401, "请先登录。");
     rateLimit(req, "collection", 30);
-    const input = await body(req);
+    const input = await body(req, 6 * 1024 * 1024);
     requireAccountOwner(input, account.id);
     const collection = cleanCollection(input.collection);
     const current = loadCollection(account);
@@ -218,7 +217,7 @@ async function api(req, res, path) {
   }
   if (path === "/api/shares" && method === "POST") {
     rateLimit(req, "share", 30);
-    const entries = cleanEntries((await body(req)).entries);
+    const entries = cleanEntries((await body(req, 6 * 1024 * 1024)).entries);
     if (entries.length === 0) throw new RequestError(400, "请先选谱。");
     let [accountId, guestHash] = owner(req, account);
     if (!accountId && !guestHash) {

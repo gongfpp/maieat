@@ -261,8 +261,8 @@ export class MaiPickApi extends DurableObject {
     const session = cookie(request, "mp_session");
 
     if (method === "POST" && (path === "/api/register" || path === "/api/login")) {
-      const input = await body(request, 16 * 1024);
       this.rateLimit(request, "account", 12);
+      const input = await body(request, 16 * 1024);
       return authenticate(db, request, path === "/api/register", input);
     }
     if (method === "POST" && path === "/api/logout") {
@@ -286,8 +286,8 @@ export class MaiPickApi extends DurableObject {
     }
     if (method === "DELETE" && path === "/api/account") {
       if (!accountId) throw new RequestError(401, "请先登录。");
-      const input = await body(request, 16 * 1024);
       this.rateLimit(request, "account", 12);
+      const input = await body(request, 16 * 1024);
       requireAccountOwner(input, accountId);
       const record = await db.prepare("SELECT salt, verifier FROM accounts WHERE id = ?").bind(accountId).first();
       if (!record) throw new RequestError(401, "请先登录。");
@@ -305,8 +305,8 @@ export class MaiPickApi extends DurableObject {
       return saveCollection(db, accountId, request);
     }
     if (method === "POST" && path === "/api/shares") {
-      const input = await body(request, 6 * 1024 * 1024);
       this.rateLimit(request, "share", 30);
+      const input = await body(request, 6 * 1024 * 1024);
       return publishShare(db, request, accountId, this.env.SHARE_ORIGIN, input);
     }
     if (method === "GET" && path === "/api/shares") {

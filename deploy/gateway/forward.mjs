@@ -21,10 +21,22 @@ export async function forwardApi(request, origin) {
     if (value) headers[name] = value;
   }
   if (cookies.length) headers.cookie = cookies.join("; ");
+  const maximum = ["/api/collection", "/api/shares"].includes(incoming.pathname) ? 6 * 1024 * 1024 : 16 * 1024;
+  const tooLarge = () => new Response(JSON.stringify({ error: "清单太大。" }), { status: 413, headers: jsonHeaders });
+  if (Number(request.headers.get("content-length")) > maximum) return tooLarge();
+  // Forward on demand so the origin can reject a request without buffering it here.
+  let total = 0;
+  const body = request.body?.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > maximum) controller.error(new RangeError("Body too large"));
+      else controller.enqueue(chunk);
+    },
+  }));
   try {
-    const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
-    return await fetch(target.href, { method: request.method, headers, body, redirect: "manual" });
+    return await fetch(target.href, { method: request.method, headers, body, duplex: "half", redirect: "manual" });
   } catch (error) {
+    if (total > maximum) return tooLarge();
     console.error("MaiPick origin request failed", error?.name ?? "Error");
     return unavailable();
   }
