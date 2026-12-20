@@ -14,10 +14,10 @@ const emptyCollection: Collection = { entries: [], manualOrder: false, scores: {
 interface Link {
   account: Account;
   revision: number;
-  savedKey: string;
+  savedKey: string | null;
   conflict: CloudVersion | null;
 }
-interface Bookmark { user: string; revision: number; signature: string }
+interface Bookmark { user: string; revision: number; signature: string | null }
 
 function listFields({ entries, manualOrder }: Collection) {
   return [manualOrder, entries.map((entry) => [entry.key, entry.title, entry.artist, entry.genre, entry.jacket, entry.status,
@@ -52,7 +52,9 @@ function readBookmark(key: string): Bookmark | null {
 }
 
 function saveBookmark(link: Link) {
-  void signature(link.savedKey).then((value) => {
+  const digest = link.savedKey === null ? Promise.resolve(null) : signature(link.savedKey);
+  void digest.then((value) => {
+    if (value === null && (readBookmark(bookmarkKey(link.account.id))?.revision ?? 0) > link.revision) return;
     localStorage.setItem(bookmarkKey(link.account.id), JSON.stringify({ user: link.account.id, revision: link.revision, signature: value }));
   }).catch(() => {});
 }
@@ -114,7 +116,7 @@ export function useCloudCollection() {
   const currentLink = useRef(link);
   currentLink.current = link;
   const loadVersion = useRef(0);
-  const pushing = useRef(false);
+  const [pushing, setPushing] = useState(false);
   const localKey = useMemo(() => comparable(collection), [collection]);
 
   const show = useCallback((value: Collection) => {
@@ -251,20 +253,29 @@ export function useCloudCollection() {
   }, [connect]);
 
   useEffect(() => {
-    if (sessionChanged || !link || link.conflict || localKey === link.savedKey || error) return;
+    if (pushing || sessionChanged || !link || link.conflict || localKey === link.savedKey || error) return;
     const current = link;
     const timer = window.setTimeout(async () => {
-      if (pushing.current) return;
-      pushing.current = true;
+      setPushing(true);
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 15_000);
       try {
-        const result = await api<{ revision: number }>("collection", "PUT", { accountId: current.account.id, revision: current.revision, collection });
-        if (currentLink.current?.account.id !== current.account.id) return;
+        const result = await api<{ revision: number }>("collection", "PUT", {
+          accountId: current.account.id, revision: current.revision, collection,
+        }, controller.signal);
+        if (currentLink.current !== current) return;
         const next = { ...current, revision: result.revision, savedKey: localKey };
         saveBookmark(next);
         setLink(next);
       } catch (failure) {
-        if (currentLink.current?.account.id !== current.account.id) return;
-        if (failure instanceof ApiError && (failure.status === 412 || failure.status === 401)) {
+        if (currentLink.current !== current) return;
+        if (controller.signal.aborted) {
+          // The server may have committed, even if edits since then reverted to the last saved list.
+          const uncertain = { ...current, savedKey: null };
+          saveBookmark(uncertain);
+          setLink(uncertain);
+          setError(t("云端保存超时，当前编辑已保留，请重试同步。"));
+        } else if (failure instanceof ApiError && (failure.status === 412 || failure.status === 401)) {
           setSessionChanged(true);
         } else if (failure instanceof ApiError && failure.status === 409) {
           const latest = failure.payload as CloudVersion;
@@ -279,11 +290,12 @@ export function useCloudCollection() {
           setError(t((failure as Error).message));
         }
       } finally {
-        pushing.current = false;
+        window.clearTimeout(timeout);
+        setPushing(false);
       }
     }, 550);
     return () => window.clearTimeout(timer);
-  }, [collection, link, localKey, error, sessionChanged, setCollection]);
+  }, [collection, link, localKey, error, sessionChanged, pushing, setCollection]);
 
   async function authenticate(kind: "login" | "register", name: string, password: string) {
     setBusy(true);
@@ -354,7 +366,7 @@ export function useCloudCollection() {
   return {
     collection, setCollection, storageOk, sessionChanged, guestDraft, mergeGuest,
     account: link?.account, conflict: Boolean(link?.conflict), error, busy, checkingSession, sessionUnavailable,
-    pending: Boolean(link && !link.conflict && link.savedKey !== localKey),
+    pending: pushing || Boolean(link && !link.conflict && link.savedKey !== localKey),
     authenticate, signOut, resolveConflict, refresh,
     retry: () => setError(""),
   };

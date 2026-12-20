@@ -806,3 +806,62 @@ test("Node rejects oversized and throttled writes with only headers on the wire"
   }
   assert.deepEqual(await headersOnly("shares", 2), [429, "请求过于频繁，请稍后再试。"]);
 });
+
+test("timed-out saves retain later edits and retry with the last confirmed revision", async t => {
+  const ctx = await setup(t);
+  const registration = await ctx.request.post(origin + "/api/register", {
+    headers: { "x-forwarded-for": "192.0.2.2" }, data: { name: "timeout_test", password },
+  });
+  const { account: owner } = await registration.json();
+  const page = await ctx.newPage();
+  await page.clock.install();
+  await page.goto(origin);
+  const synced = page.locator(".save-status").getByText("已同步至云端", { exact: false });
+  await synced.waitFor();
+  const writes = [];
+  let held;
+  await page.route("**/api/collection", async route => {
+    const input = route.request().postDataJSON();
+    writes.push([input.revision, input.collection.entries.length]);
+    if ([1, 3, 6].includes(writes.length)) {
+      // Lose the first upload, then lose only the response to a committed upload.
+      if (writes.length !== 1) assert.equal((await route.fetch()).status(), 200);
+      held = route;
+      return;
+    }
+    await route.continue();
+  });
+  for (const start of [0, 2]) {
+    await pick(page, start);
+    await t.waitFor(() => assert.ok(held), { timeout: 5000 });
+    await pick(page, start + 1);
+    await page.clock.fastForward(16000);
+    await button(page, "云端同步");
+    await page.getByText("云端保存超时，当前编辑已保留，请重试同步。").waitFor();
+    const local = await page.evaluate(id => JSON.parse(localStorage.getItem("maipick.collection.v2:" + id)), owner.id);
+    assert.equal(local.entries.length, start + 2);
+    assert.equal(writes.length, start + 1);
+    await held.abort();
+    held = undefined;
+    await button(page, "重试同步");
+    if (start === 2) await button(page, "保留本地清单");
+    await page.getByText("已与云端同步。", { exact: true }).waitFor();
+    await button(page, "关闭");
+    const remote = await account(ctx);
+    assert.equal(remote.revision, start + 1);
+    assert.deepEqual(remote.collection.entries.map(e => e.key), local.entries.map(e => e.key));
+  }
+  assert.deepEqual(writes, [[0, 1], [0, 2], [1, 3], [1, 4], [2, 4]]);
+
+  // Undo while the fifth selection is in flight. Reload must not treat the undo as a clean copy.
+  await pick(page, 4);
+  await t.waitFor(() => assert.ok(held), { timeout: 5000 });
+  await page.locator(".chart-card input").nth(4).uncheck();
+  await page.clock.fastForward(16000);
+  await page.getByText("同步失败，点击重试").waitFor();
+  await held.abort();
+  await page.reload();
+  await page.getByText("云端冲突，点击处理").waitFor();
+  await count(page, 4);
+  assert.equal((await account(ctx)).collection.entries.length, 5);
+});
