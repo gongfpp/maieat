@@ -290,3 +290,26 @@ test("qrcode: encodes share URL into valid ISO/IEC 18004 matrix with finder patt
     assert.equal(at(r0 + 1, c0 + 1), 0);
   }
 });
+
+test("PNG bands scan placements once and match the original ordered overlap filter", async () => {
+  const { indexPngBands, PNG_BAND_HEIGHT: step } = await import("../src/png.ts");
+  const cards = Array.from({ length: 120 }, (_, i) => ({
+    y: Math.floor(i / 3) * step + [0, 128, 20][i % 3],
+    height: [step, 128, 600][i % 3],
+  }));
+  let scans = 0, checks = 0;
+  const bands = indexPngBands(cards, card => {
+    scans++;
+    return card.height;
+  });
+  const height = Math.max(...cards.map(card => card.y + card.height)) + 166;
+  for (let top = 0; top < height; top += step) {
+    const expected = cards.filter(card => {
+      checks++;
+      return card.y + card.height > top && card.y < Math.min(top + step, height);
+    });
+    assert.deepEqual(bands[top / step] ?? [], expected);
+  }
+  assert.equal(scans, cards.length);
+  assert.equal(checks, cards.length * Math.ceil(height / step));
+});

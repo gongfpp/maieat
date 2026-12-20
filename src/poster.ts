@@ -9,7 +9,7 @@ import type { Region } from "./catalog";
 import type { CollectionEntry, ScoreSnapshot } from "./collection";
 import { locale, t } from "./i18n";
 import { jacketUrl, loadJackets } from "./jackets";
-import { canvasToPngBlob, encodePng, MAX_SINGLE_CANVAS_PIXELS } from "./png";
+import { canvasToPngBlob, encodePng, indexPngBands, MAX_SINGLE_CANVAS_PIXELS, PNG_BAND_HEIGHT } from "./png";
 import { achievementRank, chartRating, fcLabel, targetRatings } from "./rating";
 import { posterDomain, siteName } from "./site";
 
@@ -708,7 +708,8 @@ export async function createPoster(
   ]);
   signal.throwIfAborted();
 
-  const paintRegion = (targetCtx: CanvasRenderingContext2D, bandTop: number, bandHeight: number) => {
+  const paintRegion = (targetCtx: CanvasRenderingContext2D, bandTop: number, bandHeight: number,
+    headers: GroupHeader[], cards: PlacedCard[]) => {
     const bandBottom = bandTop + bandHeight;
     const background = targetCtx.createLinearGradient(0, 0, width, height);
     background.addColorStop(0, theme.pageStops[0]);
@@ -771,23 +772,16 @@ export async function createPoster(
       }
     }
 
-    for (const header of groupHeaders) {
-      if (header.y + header.height > bandTop && header.y < bandBottom) {
-        paintGroupHeader(targetCtx, theme, header);
-      }
-    }
-
-    for (const placed of placedCards) {
-      if (placed.y + placed.card.height > bandTop && placed.y < bandBottom) {
-        const url = jacketUrl(placed.card.entry);
-        paintCard(
-          targetCtx,
-          theme,
-          placed,
-          url ? images.get(url) : undefined,
-          url ? blurredBackdrops.get(url) : undefined,
-        );
-      }
+    for (const header of headers) paintGroupHeader(targetCtx, theme, header);
+    for (const placed of cards) {
+      const url = jacketUrl(placed.card.entry);
+      paintCard(
+        targetCtx,
+        theme,
+        placed,
+        url ? images.get(url) : undefined,
+        url ? blurredBackdrops.get(url) : undefined,
+      );
     }
 
     if (bandBottom > cardsBottom + 8) {
@@ -855,7 +849,7 @@ export async function createPoster(
     canvas.width = width;
     canvas.height = height;
     try {
-      paintRegion(context, 0, height);
+      paintRegion(context, 0, height, groupHeaders, placedCards);
       file = await canvasToPngBlob(canvas, signal);
     } finally {
       canvas.width = 0;
@@ -863,6 +857,8 @@ export async function createPoster(
     }
   } else {
     // 超长图兜底路径（>1000 万像素）：按 256px 分带流式编码，保护移动端内存不崩溃
+    const headerBands = indexPngBands(groupHeaders, header => header.height);
+    const cardBands = indexPngBands(placedCards, placed => placed.card.height);
     const bandCanvas = document.createElement("canvas");
     const bandCtx = bandCanvas.getContext("2d", { alpha: false, willReadFrequently: true });
     if (!bandCtx) throw new Error("无法生成推荐图。");
@@ -871,7 +867,8 @@ export async function createPoster(
         bandCanvas.width = width;
         bandCanvas.height = bandHeight;
         bandCtx.translate(0, -bandTop);
-        paintRegion(bandCtx, bandTop, bandHeight);
+        const band = bandTop / PNG_BAND_HEIGHT;
+        paintRegion(bandCtx, bandTop, bandHeight, headerBands[band] ?? [], cardBands[band] ?? []);
         return bandCtx.getImageData(0, 0, width, bandHeight);
       }, signal);
     } finally {

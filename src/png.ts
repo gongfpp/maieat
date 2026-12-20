@@ -23,6 +23,21 @@ function chunk(name: string, data: Uint8Array) {
  */
 export const MAX_SINGLE_CANVAS_PIXELS = 10_000_000;
 
+export const PNG_BAND_HEIGHT = 256;
+
+// Preserve paint order and the half-open overlap rule, including cards spanning several bands.
+export function indexPngBands<T extends { y: number }>(items: readonly T[], heightOf: (item: T) => number) {
+  const bands: T[][] = [];
+  for (const item of items) {
+    const top = item.y;
+    const end = Math.ceil((top + heightOf(item)) / PNG_BAND_HEIGHT);
+    for (let i = Math.floor(top / PNG_BAND_HEIGHT); i < end; i++) {
+      (bands[i] ??= []).push(item);
+    }
+  }
+  return bands;
+}
+
 export function canvasToPngBlob(canvas: HTMLCanvasElement, signal?: AbortSignal): Promise<Blob> {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
@@ -51,11 +66,10 @@ export async function encodePng(
     full.height = height;
     const ctx = full.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("无法创建画布。");
-    const bandHeight = 256;
     try {
-      for (let top = 0; top < height; top += bandHeight) {
+      for (let top = 0; top < height; top += PNG_BAND_HEIGHT) {
         signal.throwIfAborted();
-        const count = Math.min(height - top, bandHeight);
+        const count = Math.min(height - top, PNG_BAND_HEIGHT);
         const imageData = await paint(top, count);
         ctx.putImageData(imageData, 0, top);
       }
@@ -84,12 +98,11 @@ export async function encodePng(
     }
   })();
   // Draw into a small canvas band and emit one continuous PNG scanline stream.
-  const bandHeight = 256;
   const stride = 1 + width * 3;
   try {
-    for (let top = 0; top < height; top += bandHeight) {
+    for (let top = 0; top < height; top += PNG_BAND_HEIGHT) {
       signal.throwIfAborted();
-      const count = Math.min(height - top, bandHeight);
+      const count = Math.min(height - top, PNG_BAND_HEIGHT);
       const { data } = await paint(top, count);
       signal.throwIfAborted();
       const filtered = new Uint8Array(count * stride);

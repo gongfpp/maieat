@@ -404,6 +404,38 @@ test("mobile layout, selection, filtering, undo and paging keep the catalog usab
   await p.waitForSelector(".feedback-dialog[open]");
 });
 
+test("mixed lists generate one PNG per active region or title change", async t => {
+  const ctx = await setup(t);
+  const p = await open(ctx);
+  await pick(p, 0);
+  await p.locator(".region-tabs button").filter({ hasText: "日服" }).click();
+  await p.locator(".region-label").filter({ hasText: "日服" }).waitFor();
+  await pick(p, 0);
+  await count(p, 2);
+  await p.evaluate(() => {
+    localStorage.setItem("maieat.poster.qr", "false");
+    window.posters = [];
+    window.File = class extends File {
+      constructor(...args) {
+        super(...args);
+        if (this.type === "image/png") window.posters.push(this.name);
+      }
+    };
+  });
+  const ready = async () => {
+    await p.locator(".viewer[aria-busy=false] .poster-preview").evaluate(img => img.decode());
+    return p.evaluate(() => window.posters);
+  };
+  await button(p, "生成推荐图");
+  assert.deepEqual(await ready(), ["maieat-jp.png"]);
+  await p.fill("#poster-title-input", "今日选曲");
+  assert.deepEqual(await ready(), ["maieat-jp.png", "maieat-jp.png"]);
+  await button(p.locator(".poster-panel"), "国服");
+  assert.deepEqual(await ready(), ["maieat-jp.png", "maieat-jp.png", "maieat-cn.png"]);
+  await button(p.locator(".poster-panel"), "日服");
+  assert.deepEqual(await ready(), ["maieat-jp.png", "maieat-jp.png", "maieat-cn.png", "maieat-jp.png"]);
+});
+
 test("poster review supports zoom, blocks stale PNGs and remembers the layout", async t => {
   const ctx = await setup(t);
   const p = await open(ctx);
